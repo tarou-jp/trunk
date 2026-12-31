@@ -15,9 +15,30 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <meta name="theme-color" content="#070b1a">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Yomogi&family=Zen+Kaku+Gothic+New:wght@500;900&display=swap" rel="stylesheet">
+  <style>
+    /* 読み込み中の画面。3D の部品が届く前に出すので、ここに直接書く。
+       --p（0〜1）が進み具合。動きは transform だけなので、組み立てで忙しいあいだも止まらない */
+    html, body { margin: 0; background: #05060f; }
+    .boot { --p: 0; --a: calc(-36deg + var(--p) * 72deg); position: fixed; inset: 0; z-index: 10; overflow: hidden; background: radial-gradient(circle at 50% 135%, #1d3a6b 0, #0c1734 38%, #05060f 66%); transition: opacity 0.9s ease, visibility 0.9s; }
+    .boot.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+    .boot * { position: absolute; }
+    .boot .hub { left: 50%; top: calc(50% + 168px); width: 0; height: 0; }
+    .boot .way { left: -190px; top: -190px; width: 380px; height: 380px; overflow: visible; }
+    /* 通ってきたところだけ、点が灯る：半分だけ見せる窓を、道のりに沿って回す */
+    .boot .gate { left: -200px; top: -200px; width: 200px; height: 400px; overflow: hidden; transform-origin: 200px 200px; transform: rotate(var(--a)); }
+    .boot .gate .hold { left: 200px; top: 200px; width: 0; height: 0; transform: rotate(calc(-1 * var(--a))); }
+    .boot .ride { width: 0; height: 0; transform: rotate(var(--a)); }
+    .boot .gate, .boot .gate .hold, .boot .ride { transition: transform 1.1s cubic-bezier(0.3, 0.6, 0.4, 1); will-change: transform; }
+    .boot .bob { left: -26px; top: -204px; width: 52px; height: 64px; animation: bob 2.6s ease-in-out infinite alternate; }
+    .boot .bob svg { left: 0; top: 0; width: 52px; height: 64px; overflow: visible; }
+    .boot .fire { left: 19px; top: 50px; width: 14px; height: 26px; border-radius: 50% 50% 50% 50% / 20% 20% 80% 80%; background: radial-gradient(ellipse at 50% 15%, #e8f4ff 0, #6fb4ff 35%, rgba(70, 130, 255, 0) 72%); transform-origin: 50% 0; animation: fire 0.42s ease-in-out infinite alternate; }
+    @keyframes bob { from { transform: translateY(-3px) rotate(-3deg); } to { transform: translateY(3px) rotate(3deg); } }
+    @keyframes fire { from { transform: scale(0.85, 0.75); opacity: 0.75; } to { transform: scale(1.05, 1.15); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .boot .bob, .boot .fire { animation: none; } }
+  </style>
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     {
@@ -27,6 +48,46 @@
       }
     }
   </script>
+  <!-- 部品を順番待ちせず、いっぺんに取り寄せる -->
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/OutputShader.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js">
+  <link rel="modulepreload" href="main.js">
+  <link rel="modulepreload" href="fonts.js">
+  <link rel="modulepreload" href="content.js">
+  <link rel="modulepreload" href="sound.js">
+  <link rel="modulepreload" href="kit.js">
+  <link rel="modulepreload" href="sky.js">
+  <link rel="modulepreload" href="trunk.js">
+  <link rel="modulepreload" href="chest.js">
+  <link rel="modulepreload" href="parts.js">
+  <link rel="modulepreload" href="forms.js">
+  <link rel="modulepreload" href="rooms.js">
+  <link rel="modulepreload" href="works.js">
+  <link rel="modulepreload" href="cat.js">
+  <link rel="modulepreload" href="theater.js">
+  <link rel="modulepreload" href="art.js">
+  <link rel="modulepreload" href="media.js">
+  <link rel="modulepreload" href="books.js">
+  <link rel="modulepreload" href="decor.js">
+  <link rel="modulepreload" href="shaft.js">
+  <link rel="modulepreload" href="light.js">
+  <link rel="modulepreload" href="lid.js">
+  <link rel="modulepreload" href="travel.js">
+  <link rel="modulepreload" href="japan.js">
+  <link rel="modulepreload" href="letter.js">
+  <link rel="modulepreload" href="rig.js">
+  <link rel="modulepreload" href="man.js">
 </head>
 <body>
   <canvas id="world" aria-label="宇宙を漂う、旅するエンジニアのトランク。開けると、中に三階建ての小さな家（寝室・仕事部屋・シアタールーム）が入っている"></canvas>
@@ -45,8 +106,15 @@
   </div>
 
   <nav class="sr" id="sr" aria-label="メニュー"></nav>
-  <div class="boot" id="boot"></div>
+  <div class="boot" id="boot" role="img" aria-label="読み込み中">
+    <div class="hub">
+      <svg class="way" viewBox="0 0 380 380" fill="#33456f"><circle cx="91.3" cy="54.1" r="1.6"/><circle cx="101.0" cy="47.5" r="1.6"/><circle cx="111.1" cy="41.7" r="1.6"/><circle cx="121.7" cy="36.5" r="1.6"/><circle cx="132.5" cy="32.1" r="1.6"/><circle cx="143.7" cy="28.5" r="1.6"/><circle cx="155.1" cy="25.7" r="1.6"/><circle cx="166.6" cy="23.6" r="1.6"/><circle cx="178.3" cy="22.4" r="1.6"/><circle cx="190.0" cy="22.0" r="1.6"/><circle cx="201.7" cy="22.4" r="1.6"/><circle cx="213.4" cy="23.6" r="1.6"/><circle cx="224.9" cy="25.7" r="1.6"/><circle cx="236.3" cy="28.5" r="1.6"/><circle cx="247.5" cy="32.1" r="1.6"/><circle cx="258.3" cy="36.5" r="1.6"/><circle cx="268.9" cy="41.7" r="1.6"/><circle cx="279.0" cy="47.5" r="1.6"/><circle cx="288.7" cy="54.1" r="1.6"/></svg>
+      <div class="gate"><div class="hold"><svg class="way" viewBox="0 0 380 380" fill="#f0c062"><circle cx="91.3" cy="54.1" r="2.1"/><circle cx="101.0" cy="47.5" r="2.1"/><circle cx="111.1" cy="41.7" r="2.1"/><circle cx="121.7" cy="36.5" r="2.1"/><circle cx="132.5" cy="32.1" r="2.1"/><circle cx="143.7" cy="28.5" r="2.1"/><circle cx="155.1" cy="25.7" r="2.1"/><circle cx="166.6" cy="23.6" r="2.1"/><circle cx="178.3" cy="22.4" r="2.1"/><circle cx="190.0" cy="22.0" r="2.1"/><circle cx="201.7" cy="22.4" r="2.1"/><circle cx="213.4" cy="23.6" r="2.1"/><circle cx="224.9" cy="25.7" r="2.1"/><circle cx="236.3" cy="28.5" r="2.1"/><circle cx="247.5" cy="32.1" r="2.1"/><circle cx="258.3" cy="36.5" r="2.1"/><circle cx="268.9" cy="41.7" r="2.1"/><circle cx="279.0" cy="47.5" r="2.1"/><circle cx="288.7" cy="54.1" r="2.1"/></svg></div></div>
+      <div class="ride"><div class="bob"><div class="fire"></div><svg viewBox="0 0 52 64"><path d="M20 9V6.500a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3V9" fill="none" stroke="#a2683a" stroke-width="3"/><rect x="6" y="8" width="40" height="42" rx="4" fill="#a2552f"/><rect x="9.500" y="11.500" width="33" height="35" rx="2" fill="#174440"/><path d="M15 8h4.500v42H15zM32.500 8H37v42h-4.500z" fill="#a2552f"/><path d="M13.500 25h7.500v6h-7.500zM31 25h7.500v6H31z" fill="#dcab4c"/><path d="M20 50h12l1.500 4h-15z" fill="#24272c"/></svg></div></div>
+    </div>
+  </div>
 
+  <script type="module" src="fonts.js"></script>
   <script type="module" src="main.js"></script>
 </body>
 </html>

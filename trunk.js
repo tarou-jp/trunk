@@ -32,7 +32,8 @@ const SH = 0.045;          // 殻の厚み
 const OPEN = 2.42;         // ふたの開き（約 139°）
 const AX = [v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)];
 
-export function buildTrunk(scene, content, { lite = false, audio = null } = {}) {
+// step：組み立ての区切りごとに呼ばれる（読み込み中の画面が、そこで進む）
+export async function buildTrunk(scene, content, { lite = false, audio = null, step = async () => {} } = {}) {
   Q.k = lite ? 0.7 : 1;
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -899,14 +900,23 @@ export function buildTrunk(scene, content, { lite = false, audio = null } = {}) 
     sheet, decal, loadImg, anchor, hit, blocker, halo, garland, stitchLine, trips,
     dims: { W, HT, BD, DD, ZC, SH, IX0, IX1, zb, zf, zm, IW, ID, F, C, P: P7, stove: { x: 0.4, z: zb + 0.15 } },
   };
+  await step('rooms');
   buildRooms(ctx);
+  await step('theater');
   buildTheater(ctx);
+  await step('media');
   buildMedia(ctx);
+  await step('decor');
   buildDecor(ctx);
+  await step('shaft');
   buildShaft(ctx);
+  await step('lights');
   buildLights(ctx);
+  await step('lid');
   buildLid(ctx);
+  await step('rig');
   buildRig(ctx);
+  await step('man');
   buildMan(ctx);
 
   B.build(body, { cast: true, receive: true });

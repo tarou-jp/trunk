@@ -7,7 +7,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const F_GOTHIC = '"Zen Kaku Gothic New"';
 export const F_DOT = '"DotGothic16"';
 export const F_HAND = '"Yomogi"';
-export const FONTS = [`900 40px ${F_GOTHIC}`, `500 40px ${F_GOTHIC}`, `400 40px ${F_DOT}`, `400 40px ${F_HAND}`];
 
 export const mat = (color, o = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0, ...o });

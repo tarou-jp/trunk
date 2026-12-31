@@ -8,7 +8,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { CONTENT } from './content.js';
 import { createAudio, FX, renderTune } from './sound.js';
-import { FONTS, QUALITY } from './kit.js';
+import { QUALITY } from './kit.js';
+import { fontsReady } from './fonts.js';
 import { buildSky, MOON } from './sky.js';
 import { buildTrunk } from './trunk.js';
 import { albumOf } from './chest.js';
@@ -78,10 +79,12 @@ function cardHtml(a) {
     <ul class="links">${c.links.map(([k, v]) => `<li><a href="${esc(v)}" target="_blank" rel="noopener">${esc(k)} ↗</a></li>`).join('')}</ul>`;
 }
 
-function start() {
+async function start(step) {
   const lite = innerWidth < 720 || matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  const dprFor = () => Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2.3e6 / (innerWidth * innerHeight)));
+  // 描く細かさ。スマホは画面そのものが細かい（2〜3 倍）ので、上限を高くする。塗る点の総数は、どの画面でも同じくらいに抑える
+  const dprFor = () => Math.min(devicePixelRatio || 1, lite ? 2.5 : 1.5, Math.sqrt(2.4e6 / (innerWidth * innerHeight)));
+  const DPR_MIN = lite ? 1.6 : 0.9;    // 遅い端末でも、これより粗くはしない
   let dprCut = 0;   // 遅い端末で、さらに下げた分
   let dpr = dprFor();
   renderer.setPixelRatio(dpr);
@@ -89,6 +92,9 @@ function start() {
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;   // 影は毎コマ描き直さない（advance で間引く）
+  const SHADOW_EVERY = lite ? 3 : 2;
+  let shadowN = 0;
   QUALITY.bevel = !lite;
 
   const scene = new THREE.Scene();
@@ -141,9 +147,11 @@ function start() {
     pm.dispose();
   }
 
+  await step('sky');
   const sky = buildSky(scene, { lite });
   const audio = createAudio();
-  const trunk = buildTrunk(scene, CONTENT, { lite, audio });
+  await step('trunk');
+  const trunk = await buildTrunk(scene, CONTENT, { lite, audio, step });
   const hits = trunk.hits;
   const pickable = [...hits, ...trunk.blockers];
 
@@ -193,7 +201,7 @@ function start() {
   function resize() {
     W = innerWidth;
     H = innerHeight;
-    dpr = Math.max(0.6, dprFor() - dprCut);
+    dpr = Math.max(Math.min(DPR_MIN, dprFor()), dprFor() - dprCut);
     renderer.setPixelRatio(dpr);
     composer.setPixelRatio(dpr);
     renderer.setSize(W, H, false);
@@ -650,6 +658,7 @@ function start() {
       hotUi = ui;
       if (ui) canvas.style.cursor = ui.move(rawUv) ? 'pointer' : 'default';
     }
+    if (shadowN++ % SHADOW_EVERY === 0) renderer.shadowMap.needsUpdate = true;
     composer.render(dt);
   }
 
@@ -664,11 +673,11 @@ function start() {
     last = now;
     if (document.hidden || t < 5 || d > 250) return;
     okN++;
-    if (d > 24) slowN++;
+    if (d > (lite ? 40 : 28)) slowN++;     // 省電力で 30 コマに抑えられている端末を、遅いと取り違えない
     if (okN < 60) return;
     slowRuns = slowN / okN > 0.5 ? slowRuns + 1 : 0;
     okN = slowN = 0;
-    if (slowRuns < 2 || dpr <= 0.6) return;
+    if (slowRuns < 2 || dpr <= DPR_MIN) return;
     slowRuns = 0;
     dprCut += 0.2;
     resize();
@@ -681,6 +690,20 @@ function start() {
     if (!frozen) advance(dt);
     requestAnimationFrame(frame);
   }
+  // 描き方の準備（シェーダーの組み立て）を、見せる前に済ませる
+  await step('compile');
+  setGoal();
+  try {
+    renderer.setRenderTarget(composer.renderTarget1);
+    renderer.shadowMap.needsUpdate = true;
+    const ready = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(null);
+    await Promise.race([ready, new Promise((r) => setTimeout(r, 6000))]);
+  } catch (err) { console.warn(err); }
+  await step('first');
+  advance(0);
+  clock.getDelta();
+  last = performance.now();
   requestAnimationFrame(frame);
 
   // 動作確認用：?debug を付けると、時間を手で進めたり物を押したり、向きを決めたりできる
@@ -736,20 +759,32 @@ function start() {
   return { redraw() { trunk.redraw(); } };
 }
 
+// 読み込み中の画面：小さなトランクが、点線の道のりを進む（形は index.html）。
+// 進む先を先に渡しておけば、組み立てで手がふさがっていても、画面の側だけで動き続ける
+const STEPS = { fonts: 0.3, sky: 0.36, trunk: 0.42, rooms: 0.5, theater: 0.6, media: 0.66, decor: 0.72, shaft: 0.75, lights: 0.78, lid: 0.8, rig: 0.86, man: 0.9, compile: 0.95, first: 1 };
+const marks = [];
+const breath = () => new Promise((r) => { const id = setTimeout(r, 40); requestAnimationFrame(() => setTimeout(() => { clearTimeout(id); r(); })); });
+async function step(name) {
+  marks.push([name, Math.round(performance.now())]);
+  boot.style.setProperty('--p', STEPS[name] ?? 1);
+  await breath();
+}
+
 async function open() {
-  // ステッカーや荷札の文字のために、先にフォントを読み込んでおく
-  const glyphs = `${JSON.stringify(CONTENT)}旅券写真社員証　−NAMEMAILPASSPORTAIR・0123456789.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz@`;
-  const fonts = Promise.all(FONTS.map((f) => document.fonts.load(f, glyphs))).then(() => true, () => true);
-  const inTime = await Promise.race([fonts, new Promise((r) => setTimeout(() => r(false), 2500))]);
+  await step('fonts');
+  // ステッカーや荷札の文字のために、先にフォントを待つ。遅い回線では待ちきらずに進む
+  const inTime = await Promise.race([fontsReady, new Promise((r) => setTimeout(() => r(false), 2500))]);
   let app = null;
   try {
-    app = start();
+    app = await start(step);
   } catch (err) {
     console.warn('3D を表示できませんでした:', err);
     document.body.classList.add('no-3d');
   }
+  marks.push(['shown', Math.round(performance.now())]);
+  if (location.search.includes('debug')) window.__marks = marks;
   boot.classList.add('gone');
   // 回線が遅くてフォントが間に合わなかったときは、届いてから描き直す
-  if (!inTime) fonts.then(() => app && app.redraw());
+  if (!inTime) fontsReady.then(() => app && app.redraw());
 }
 open();
