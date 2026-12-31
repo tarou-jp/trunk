@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hideki Itohisa</title>
+  <!-- 中身が見本のあいだは、検索に出さない。中身がそろったら、次の 1 行を消す -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta property="og:title" content="Hideki Itohisa">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tarou-jp.github.io/trunk/">
+  <meta property="og:image" content="https://tarou-jp.github.io/trunk/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#070b1a">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Yomogi&family=Zen+Kaku+Gothic+New:wght@500;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="world" aria-label="宇宙を漂う、旅するエンジニアのトランク。開けると、中に三階建ての小さな家（寝室・仕事部屋・シアタールーム）が入っている"></canvas>
+  <div class="vignette"></div>
+
+  <aside class="card" id="card" aria-live="polite">
+    <button class="card-close" id="card-close" aria-label="閉じる">×</button>
+    <div id="card-body"></div>
+  </aside>
+
+  <div class="lightbox" id="lightbox">
+    <img id="lightbox-img" alt="">
+    <button class="lb-step lb-prev" data-step="-1" aria-label="前の写真">‹</button>
+    <button class="lb-step lb-next" data-step="1" aria-label="次の写真">›</button>
+    <button class="lb-close" aria-label="閉じる">×</button>
+  </div>
+
+  <nav class="sr" id="sr" aria-label="メニュー"></nav>
+  <div class="boot" id="boot"></div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

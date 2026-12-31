@@ -1,0 +1,214 @@
+.card .note { opacity: 0.55; font-size: 13px; }
+#world { cursor: grab; }
+
+/* 世界は canvas の中にある。画面の上に出るのは、行き先の小さなボタンと、物を押したときのカードだけ。 */
+
+:root {
+  --ink: #f3f1ea;
+  --amber: #ffa826;
+  --gothic: "Zen Kaku Gothic New", "Hiragino Sans", sans-serif;
+  --dot: "DotGothic16", monospace;
+}
+
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: #070b1a;
+  color: var(--ink);
+  font-family: var(--gothic);
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; }
+
+#world {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 48%, transparent 58%, rgba(2, 3, 8, 0.5) 100%);
+}
+
+/* ── カード */
+.card {
+  position: fixed;
+  top: 50%;
+  right: 5vw;
+  width: min(340px, calc(100% - 32px));
+  max-height: calc(100% - 80px);
+  overflow: auto;
+  padding: 26px 26px 24px;
+  background: rgba(10, 13, 28, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  transform: translate(24px, -50%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.4s, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.4s;
+}
+.card.open { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(0, -50%); transition-delay: 0.25s; }
+.card-close {
+  position: absolute;
+  top: 8px; right: 10px;
+  width: 32px; height: 32px;
+  font-size: 20px;
+  opacity: 0.55;
+}
+.card-close:hover { opacity: 1; }
+.card .k { font-family: var(--dot); font-size: 13px; letter-spacing: 0.14em; color: var(--amber); margin-bottom: 10px; }
+.card h2 { font-weight: 900; font-size: 30px; line-height: 1.2; letter-spacing: 0.02em; margin-bottom: 16px; }
+.card p { font-size: 14px; line-height: 1.9; opacity: 0.86; margin-bottom: 14px; }
+.card img { display: block; width: 100%; border-radius: 2px; margin-bottom: 14px; }
+.tags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.tags li { font-size: 12px; padding: 3px 10px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 99px; }
+.go {
+  display: inline-grid;
+  place-items: center;
+  width: 44px; height: 44px;
+  margin-top: 18px;
+  border-radius: 50%;
+  background: var(--amber);
+  color: #14100a;
+  font-size: 20px;
+  text-decoration: none;
+}
+.mail { display: block; margin-top: 16px; font-weight: 900; font-size: 20px; text-decoration: none; word-break: break-all; padding-right: 26px; }
+.mail:hover, .links a:hover { color: var(--amber); }
+.links { list-style: none; padding: 0; margin-top: 18px; display: flex; gap: 18px; font-size: 14px; }
+.links a { text-decoration: none; }
+
+/* 旅の写真 */
+.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.thumbs button { aspect-ratio: 1; overflow: hidden; border-radius: 2px; }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; margin: 0; border-radius: 0; transition: transform 0.4s; }
+.thumbs button:hover img { transform: scale(1.06); }
+.lightbox {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 4, 6, 0.9);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s, visibility 0.3s;
+  z-index: 5;
+}
+.lightbox.open { opacity: 1; visibility: visible; }
+.lightbox img { max-width: min(92vw, 1400px); max-height: 88vh; box-shadow: 0 20px 80px rgba(0, 0, 0, 0.6); }
+.lb-step, .lb-close { position: absolute; width: 56px; height: 56px; font-size: 34px; opacity: 0.6; }
+.lb-step:hover, .lb-close:hover { opacity: 1; }
+.lb-prev { left: 2vw; top: 50%; transform: translateY(-50%); }
+.lb-next { right: 2vw; top: 50%; transform: translateY(-50%); }
+.lb-close { right: 2vw; top: 2vh; font-size: 26px; }
+
+/* 読み上げ用のメニュー（見えない） */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.boot {
+  position: fixed;
+  inset: 0;
+  background: #05060f;
+  transition: opacity 1.6s ease, visibility 1.6s;
+}
+.boot.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+
+.no-3d { background: radial-gradient(ellipse at 55% 60%, #7a3a16 0%, #2a160c 40%, #060a15 80%); }
+
+@media (max-width: 720px) {
+  .card {
+    top: auto;
+    left: 12px; right: 12px; bottom: 12px;
+    width: auto;
+    max-height: 52%;
+    transform: translateY(24px);
+  }
+  .card.open { transform: none; }
+  .card h2 { font-size: 25px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .boot { transition-duration: 0.01s; }
+}
+
+/* ── 行き先・もどる・前後。世界の邪魔をしない小ささで、いつも同じ場所に */
+.back, .pager {
+  position: fixed;
+  z-index: 3;
+  font-size: 12.5px;
+  letter-spacing: 0.14em;
+  background: rgba(12, 16, 34, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  transition: opacity 0.5s, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.5s;
+}
+/* 押したあとに残るブラウザの色つきの枠は出さない。キーボードで移動したときだけ、細い白い輪を出す */
+button:focus, a:focus, canvas:focus { outline: none; }
+button:focus-visible, a:focus-visible { outline: 1.5px solid rgba(255, 255, 255, 0.7); outline-offset: 2px; }
+.back { left: 22px; top: 22px; padding: 10px 16px; opacity: 0; visibility: hidden; transform: translateX(-10px); }
+.pager { left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 3px; opacity: 0; visibility: hidden; }
+.pager button { width: 34px; height: 34px; border-radius: 50%; font-size: 18px; line-height: 1; }
+.pager button:hover { background: rgba(255, 255, 255, 0.14); }
+.pager span { min-width: 44px; text-align: center; font-family: var(--dot); letter-spacing: 0.08em; }
+body.in .back { opacity: 1; visibility: visible; transform: none; }
+body.in .pager.many { opacity: 1; visibility: visible; }
+.back:hover { background: rgba(40, 50, 90, 0.7); }
+
+@keyframes pip { 50% { transform: scale(1.5); opacity: 0.4; } }
+
+.tip {
+  position: fixed;
+  z-index: 4;
+  left: 0; top: 0;
+  padding: 6px 11px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  background: rgba(12, 16, 34, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.tip.show { opacity: 1; }
+
+@media (max-width: 720px) {
+  .back { left: 12px; top: 12px; }
+  .pager { bottom: 14px; }
+  .card { bottom: 14px; max-height: 50%; }
+  body.in .pager.many { bottom: auto; top: 12px; left: auto; right: 58px; transform: none; }
+}
+
+/* レコードの再生・停止 */
+.play { width: 38px; height: 38px; margin: 2px 0 12px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); display: grid; place-items: center; }
+.play:hover { background: rgba(255, 255, 255, 0.12); }
+.play i { width: 0; height: 0; margin-left: 3px; border-left: 11px solid var(--ink); border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+.play.on i { width: 10px; height: 12px; margin: 0; border: 0; border-left: 3px solid var(--ink); border-right: 3px solid var(--ink); }
+
+/* 紹介が物そのもの（開いた本）に出ているあいだは、カードを見せない。リンクがあれば、それだけ残す */
+.card.quiet { padding: 0; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; top: auto; bottom: 26px; right: 26px; width: auto; transform: none; overflow: visible; }
+.card.quiet > .card-close, .card.quiet #card-body > :not(.go) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* 音を消す */
+.snd { position: fixed; z-index: 4; right: 22px; top: 22px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: rgba(12, 16, 34, 0.45); border: 1px solid rgba(255, 255, 255, 0.16); opacity: 0.7; transition: opacity 0.2s, background 0.2s; }
+.snd:hover { opacity: 1; background: rgba(40, 50, 90, 0.7); }
+.snd .x { display: none; }
+.snd.off .w { display: none; }
+.snd.off .x { display: inline; }
+.snd.off { opacity: 0.5; }
+@media (max-width: 720px) { .snd { right: 12px; top: 12px; } }

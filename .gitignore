@@ -1,0 +1,5 @@
+# 手元の確認にだけ使うもの
+.claude/
+shots/
+serve.py
+.DS_Store
