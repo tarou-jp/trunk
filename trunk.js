@@ -808,6 +808,8 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
     face.rotation.y = PI / 2;
     g.add(face);
     hit(card, 'contact', 0, anchor(body, W / 2 + 0.126, HT / 2 - 0.3, ZC, PI / 2), 0.78);
+    card.userData.fit = [0.38, 0.58];
+    card.userData.nocard = true;   // 名前もメールも札に書いてあるので、カードは出さない
     ticks.push((t) => { g.rotation.x = Math.sin(t * 1.3) * 0.07 + Math.sin(t * 2.9) * 0.02 * (1 + card.userData.hot * 3); });
   }
 
@@ -961,6 +963,7 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
   // ───────────────────────── 動き
 
   const pin = { p: 0, open: false };   // 留め金は三つとも同時に動く。p = 0 で掛かっている、1 で外れている
+  let sway = 1;
   function update(t, dt) {
     // 開けると、ふたが開いて下の階から灯りが点いていく。閉めると、上から消えてふたが戻る
     // 留め金が外れてから、ふたが動く。閉めるときは、ふたが合わさってから掛かる
@@ -990,9 +993,12 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
       if (i < 3) for (const o of lamps[i]) o.visible = on > 0 && (pw > 0.03 || !!o.userData.fire);
     });
     // ゆっくり浮き沈みする
-    root.position.y = Math.sin(t * 0.7) * 0.04;
-    root.rotation.z = Math.sin(t * 0.45) * 0.012;
-    root.rotation.x = Math.sin(t * 0.37 + 1) * 0.01;
+    const cin = state.cinema && state.sel === state.cinema.hit;   // 予告編を見ているあいだは、傾かずに水平を保つ
+    sway += ((cin ? 0 : 1) - sway) * Math.min(1, dt * 3.5);
+    if (cin && sway < 0.002) sway = 0;
+    root.position.y = Math.sin(t * 0.7) * 0.04 * sway;
+    root.rotation.z = Math.sin(t * 0.45) * 0.012 * sway;
+    root.rotation.x = Math.sin(t * 0.37 + 1) * 0.01 * sway;
     for (const h of hits) h.userData.hot += ((h.userData.hover ? 1 : 0) - h.userData.hot) * Math.min(1, dt * 8);
     for (const f of ticks) f(t, dt);
   }
@@ -1014,6 +1020,7 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
     powered: () => state.power !== false,
     opened: () => state.opened,
     get deck() { return state.deck; },
+    get cinema() { return state.cinema; },
     man: ctx.man,
     redraw() { redraws.forEach((f) => f()); },
     update,

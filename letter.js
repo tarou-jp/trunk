@@ -1,7 +1,7 @@
-// ポケットの封筒。押すと抜けて裏を見せ、もう一度押すと、ふたが開いて手紙（連絡先）が出てくる。
+// ポケットの封筒。押すと抜けて裏を見せ、もう一度押すと、ふたが開いて手紙が出てくる。
 
 import * as THREE from 'three';
-import { mat, add, flatG, board, fit, paint, F_HAND, F_DOT } from './kit.js';
+import { mat, add, flatG, board, fit, paint, F_HAND } from './kit.js';
 import { paintPaper } from './art.js';
 import { v3, PI } from './parts.js';
 import { panelG, bendG, corner, waxHalves } from './forms.js';
@@ -66,36 +66,28 @@ export function buildLetter(ctx, page) {
   // 手紙
   const LW = 0.3;
   const LH = 0.2;
-  const c = content.contact;
-  const rows = [['Mail', c.mail, `mailto:${c.mail}`], ...c.links.map(([k, u]) => [k, u && u !== '#' ? u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') : '', u])].slice(0, 5);
+  const words = content.letter;
   const b = board(1200, 800);
-  let hot = -1;
-  const top = 0.32;
-  const step = Math.min(0.2, 0.62 / rows.length);
   const draw = () => b.draw((q, w, h) => {
     q.fillStyle = '#fbf5e6';
     q.fillRect(0, 0, w, h);
+    const x = w * 0.09;
+    const body = 0.115;                       // 一行の高さ
     q.fillStyle = '#2a2a3a';
-    fit(q, content.owner.name, w * 0.8, h * 0.12, F_HAND, 400);
-    q.fillText(content.owner.name, w * 0.09, h * 0.14);
-    q.strokeStyle = '#b5362a';
-    q.lineWidth = 4;
-    q.beginPath(); q.moveTo(w * 0.09, h * 0.235); q.lineTo(w * 0.91, h * 0.235); q.stroke();
-    rows.forEach(([k, v, u], i) => {
-      const y = h * (top + step * (i + 0.5));
-      if (i === hot) { q.fillStyle = 'rgba(207,155,58,0.24)'; q.fillRect(w * 0.06, y - h * step * 0.46, w * 0.88, h * step * 0.92); }
+    const size = Math.min(...words.lines.map((ln) => fit(q, ln, w * 0.82, h * 0.088, F_HAND, 400)));   // どの行も同じ大きさの字
+    q.font = `400 ${size}px ${F_HAND}`;
+    words.lines.forEach((ln, i) => q.fillText(ln, x, h * (0.14 + body * i)));
+    if (words.ps) {
+      const y = h * (0.14 + body * words.lines.length + 0.075);
+      const s = fit(q, `P.S.  ${words.ps}`, w * 0.82, size, F_HAND, 400);
       q.fillStyle = '#b5362a';
-      fit(q, k, w * 0.18, h * 0.055, F_DOT, 400);
-      q.fillText(k, w * 0.09, y);
-      if (!v) return;
-      q.fillStyle = '#24427c';
-      fit(q, v, w * 0.62, h * 0.085, F_HAND, 400);
-      q.fillText(v, w * 0.29, y);
-      const tw = q.measureText(v).width;
-      q.strokeStyle = '#24427c';
-      q.lineWidth = 3;
-      q.beginPath(); q.moveTo(w * 0.29, y + h * 0.05); q.lineTo(w * 0.29 + tw, y + h * 0.05); q.stroke();
-    });
+      q.font = `400 ${s}px ${F_HAND}`;
+      q.fillText('P.S.', x, y);
+      q.fillText(words.ps, x + q.measureText('P.S.  ').width, y);
+    }
+    q.fillStyle = '#2a2a3a';
+    fit(q, content.owner.name, w * 0.6, h * 0.115, F_HAND, 400);
+    q.fillText(content.owner.name, x, h * 0.84);
   });
   draw();
   redraws.push(draw);
@@ -120,21 +112,7 @@ export function buildLetter(ctx, page) {
   let co = 0;
   let want = false;
   Object.assign(box.userData, { fit: [0.46, 0.36], nocard: true, poke: () => { if (k === 1) want = !want; } });
-  const rowAt = (uv) => { const i = Math.floor((1 - uv.y - top) / step); return uv.x > 0.06 && uv.x < 0.94 && rows[i] && rows[i][2] && rows[i][2] !== '#' ? i : -1; };
-  lm.userData = {
-    proxy: () => box,
-    ui: {
-      on: () => co === 1,
-      move(uv) { const i = uv ? rowAt(uv) : -1; if (i !== hot) { hot = i; draw(); } return i >= 0; },
-      press(uv) {
-        const i = rowAt(uv);
-        if (i < 0) return false;
-        const u = rows[i][2];
-        if (u.startsWith('mailto:')) location.href = u; else window.open(u, '_blank', 'noopener');
-        return true;
-      },
-    },
-  };
+  lm.userData = { proxy: () => box };
   blockers.push(lm);
 
   const REST = v3(1.2, 0.848, 0.017);

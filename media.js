@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { add, mat, rboxG, boxG, flatG, Bag, board, cover, fit, mulberry, paint, F_GOTHIC } from './kit.js';
 import { PI, v3, lathe, tube, rod, ballG, plate } from './parts.js';
 import { buildBooks } from './books.js';
+import { paintPrint, hasPrint } from './prints.js';
 
 const shade = (hex, k) => `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
 const sm = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -67,7 +68,8 @@ export function paintSleeve(g, s, album, i, img) {
   if (img) { cover(g, img, 0, 0, s, s); return; }
   g.fillStyle = c[0];
   g.fillRect(0, 0, s, s);
-  SLEEVE_ART[i % SLEEVE_ART.length](g, s, c);
+  if (hasPrint(album.art)) paintPrint(g, album.art, 0, 0, s, s, c);
+  else SLEEVE_ART[i % SLEEVE_ART.length](g, s, c);
   // 長年出し入れした輪の跡と、角のすれ
   g.strokeStyle = 'rgba(255,255,255,0.07)';
   g.lineWidth = s * 0.012;
@@ -150,7 +152,8 @@ export function buildMedia(ctx) {
 function buildRecords(ctx) {
   const { body, B, M, ticks, redraws, sheet, loadImg, anchor, hit, halo, state, content, audio } = ctx;
   const { zb, F } = ctx.dims;
-  const albums = (content.music || []).slice(0, 4);
+  const albums = (content.music || []).slice(0, 5);
+  const official = albums.length > 0 && albums.every((al) => al.spotify);   // 公式プレーヤーで鳴る（回転数は変えられない）
   const sfx = (name, delay) => audio && audio.sfx(name, delay);
 
   const y = F[2];
@@ -224,6 +227,7 @@ function buildRecords(ctx) {
     speedLamps.push([m, v]);
     const b = add(body, flatG(0.0135, 0.014, 0.014), M.dark, bx, dk + 0.0085, z + 0.051);
     b.visible = false;
+    if (official) return;
     hit(b, 'deck', 1 + n, null, 0.5);
     speedHits.push(b);
     b.userData.pip = false;
@@ -349,7 +353,8 @@ function buildRecords(ctx) {
   const vinylM = mat(0x0b0b0e, { roughness: 0.24, metalness: 0.35 });
   const vinylG = lathe([[0.0016, 0], [R, 0], [R, 0.0011], [0.017, 0.0016], [0.0016, 0.0016]], 44);
   const recs = albums.map((album, i) => {
-    const x = lx + (i - (albums.length - 1) / 2) * 0.094;
+    const x = lx + (i - (albums.length - 1) / 2) * Math.min(0.094, (0.382 - S) / Math.max(1, albums.length - 1));
+    const dz = albums.length > 4 ? (i % 2 ? -0.003 : 0.003) : 0;   // 五枚だと端が重なるので、一枚おきに前後させて立てる
     const g = new THREE.Group();
     body.add(g);
     const back = add(g, boxG(S, S, 0.0035), M.kraft, 0, S / 2, 0);
@@ -383,7 +388,7 @@ function buildRecords(ctx) {
     grip.visible = false;
     hit(grip, 'music', i, look, 0.5);
     // st：in = 表紙の中、out = 口から抜け出ている、held = 手で持っている、on = 皿の上
-    return { album, x, g, back, face, pose, spin, glint, grip, k: 0, p: 0, st: 'in', f: 0, w: 0, flat: 0, over: false, hand: v3() };
+    return { album, x, dz, g, back, face, pose, spin, glint, grip, k: 0, p: 0, st: 'in', f: 0, w: 0, flat: 0, over: false, hand: v3() };
   });
 
   // プレーヤーそのものも押せる（針の上げ下げ）
@@ -399,6 +404,7 @@ function buildRecords(ctx) {
     play: false,
     needle: false,
     hand: false,   // 腕を手でつまんでいるあいだ
+    moved: false,  // 腕を手で動かしてから、まだ鳴らしていない
     get pos() { return (A_OUT - arm.a) / (A_OUT - A_IN); },   // 針の位置（0 = 外周、1 = 内周。負なら盤の外）
     speed: 1,
     // 表紙を押した：その盤が口から抜け出る。出ている盤の表紙をもう一度押すと、しまう
@@ -501,6 +507,7 @@ function buildRecords(ctx) {
         if (cur && cur.p === 1 && arm.a <= A_OUT + 0.04) {   // 盤の上で離した：そこから鳴る
           arm.dropA = Math.max(A_IN, Math.min(A_OUT, arm.a));
           arm.a = arm.dropA;
+          deck.moved = true;
           deck.play = true;
         } else {
           deck.play = false;
@@ -557,7 +564,8 @@ function buildRecords(ctx) {
     if (go && !deck.hand && !deck.needle && arm.up === 0 && arm.a === arm.dropA) {
       deck.needle = true;
       onAt = t;
-      if (audio) audio.music.start(deck.want, albums[deck.want], (A_OUT - arm.dropA) / (A_OUT - A_IN));
+      if (audio) audio.music.start(deck.want, albums[deck.want], (A_OUT - arm.dropA) / (A_OUT - A_IN), deck.moved);
+      deck.moved = false;
     } else if (deck.needle && (!go || arm.up > 0.2)) {
       deck.needle = false;
       if (!deck.hand) arm.dropA = Math.max(A_IN, Math.min(A_OUT, arm.a));   // 止めたところから、また掛けられる
@@ -575,7 +583,7 @@ function buildRecords(ctx) {
     lampH.material.opacity = Math.min(1, rpm) * 0.5;
 
     // 音の大きさで、振動板と窓の列が動く
-    level += (((audio && audio.level()) || 0) - level) * Math.min(1, dt * 18);
+    level += ((official ? (deck.needle ? 0.2 : 0) : (audio && audio.level()) || 0) - level) * Math.min(1, dt * 18);
     cones.forEach((c, i) => {
       c.position.z = sz0 + 0.0352 + level * (i ? 0.0012 : 0.0036);
       c.scale.setScalar(1 + level * (i ? 0.03 : 0.07));
@@ -591,7 +599,7 @@ function buildRecords(ctx) {
       const pick = r.st !== 'in' || r.p > 0.02 ? 1 : r.back.userData.hot * 0.55;
       r.k += (pick - r.k) * Math.min(1, dt * 6);
       const a = LEAN * (1 - r.k);
-      r.g.position.set(r.x, ly + r.k * 0.012, lz + 0.006 + r.k * 0.034);
+      r.g.position.set(r.x, ly + r.k * 0.012, lz + 0.006 + r.dz * (1 - r.k) + r.k * 0.034);
       r.g.rotation.x = a;
       r.face.material.emissiveIntensity = 0.12 + r.k * 0.3;
       // 盤：表紙の口から上へ抜け、弧を描いて皿の上へ。寝かせて、降ろす

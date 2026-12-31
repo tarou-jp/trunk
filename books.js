@@ -4,7 +4,8 @@
 // 頁は勝手にめくれない。
 
 import * as THREE from 'three';
-import { add, mat, boxG, flatG, Bag, board, cover, fit, paint, F_GOTHIC } from './kit.js';
+import { add, mat, boxG, flatG, Bag, board, cover, fit, paint, titleWrap, F_GOTHIC } from './kit.js';
+import { paintPrint, hasPrint } from './prints.js';
 import { PI, v3, lathe, tube, ballG } from './parts.js';
 
 const SERIF = '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif';
@@ -26,23 +27,23 @@ function motif(g, x, y, w, h, k, col) {
   else { g.lineWidth = w * 0.07; g.strokeRect(x + w * 0.14, y + h * 0.1, w * 0.72, h * 0.8); }
 }
 function titleLines(g, title, maxW, size) {
-  g.font = `900 ${size}px ${F_GOTHIC}`;
-  const lines = wrap(g, title, maxW);
-  return lines.length > 3 ? titleLines(g, title, maxW, size - 4) : lines;
+  return titleWrap(g, title, maxW, size).lines;
 }
 function paintCover(g, w, h, bk, i, img) {
   const c = colorsOf(bk, i);
   if (img) { cover(g, img, 0, 0, w, h); return; }
   g.fillStyle = c[0];
   g.fillRect(0, 0, w, h);
-  motif(g, w * 0.22, h * 0.12, w * 0.56, h * 0.4, i % 4, c[1]);
-  g.fillStyle = c[1];
+  if (hasPrint(bk.art)) paintPrint(g, bk.art, 0, 0, w, h * 0.55, c);
+  else motif(g, w * 0.22, h * 0.12, w * 0.56, h * 0.4, i % 4, c[1]);
+  g.fillStyle = hasPrint(bk.art) ? '#f6ead0' : c[1];
   g.textAlign = 'center';
-  const lines = titleLines(g, bk.title, w * 0.84, h * 0.095);
-  lines.forEach((t, n) => g.fillText(t, w / 2, h * (0.74 - (lines.length - 1) * 0.05 + n * 0.1)));
+  const own = hasPrint(bk.art);   // 絵のある表紙は、棚のふちに隠れない高さに文字を収める
+  const { lines, size } = titleWrap(g, bk.title, w * 0.86, h * 0.095, own ? 2 : 3);
+  lines.forEach((t, n) => g.fillText(t, w / 2, h * (own ? 0.7 : 0.74) + (n - (lines.length - 1) / 2) * size * 1.12));
   g.globalAlpha = 0.75;
   fit(g, bk.by || '', w * 0.8, h * 0.048, F_GOTHIC, 500);
-  g.fillText(bk.by || '', w / 2, h * 0.925);
+  g.fillText(bk.by || '', w / 2, h * (own ? 0.845 : 0.925));
   g.globalAlpha = 1;
   g.textAlign = 'left';
   // 布の折り目（背の近く）
@@ -109,14 +110,20 @@ function paintLeft(g, w, h, bk, i) {
   const fh = h * 0.52;
   g.fillStyle = c[0];
   g.fillRect(fx, fy, fw, fh);
-  motif(g, fx + fw * 0.2, fy + fh * 0.2, fw * 0.6, fh * 0.6, i % 4, c[1]);
+  if (hasPrint(bk.art)) paintPrint(g, bk.art, fx, fy, fw, fh, c);
+  else motif(g, fx + fw * 0.2, fy + fh * 0.2, fw * 0.6, fh * 0.6, i % 4, c[1]);
   g.strokeStyle = 'rgba(40,28,16,0.55)';
   g.lineWidth = 2;
   g.strokeRect(fx - 12, fy - 12, fw + 24, fh + 24);
   g.fillStyle = '#3a2c1e';
   g.textAlign = 'center';
   g.font = `500 ${h * 0.03}px ${SERIF}`;
-  if (bk.year) g.fillText(String(bk.year), fx + fw / 2, fy + fh + h * 0.075);
+  if (bk.story) {   // あらすじの本：題名と書いた人は、絵の下に
+    const t = titleWrap(g, bk.title, w * 0.74, h * 0.05, 2);
+    t.lines.forEach((ln, n) => g.fillText(ln, fx + fw / 2, fy + fh + h * (0.09 + n * 0.058)));
+    g.font = `500 ${h * 0.028}px ${SERIF}`;
+    g.fillText([bk.by, bk.year].filter(Boolean).join('　'), fx + fw / 2, fy + fh + h * (0.09 + t.lines.length * 0.058));
+  } else if (bk.year) g.fillText(String(bk.year), fx + fw / 2, fy + fh + h * 0.075);
   g.globalAlpha = 0.5;
   g.font = `500 ${h * 0.022}px ${SERIF}`;
   g.fillText(String(2 + i * 2), w * 0.14, h * 0.945);
@@ -130,6 +137,18 @@ function paintRight(g, w, h, bk, i) {
   const x = w * 0.2;
   const mw = w * 0.66;
   let y = h * 0.17;
+  if (bk.story) {
+    g.fillStyle = '#2f251b';
+    g.font = `500 ${h * 0.034}px ${SERIF}`;
+    for (const t of wrap(g, bk.story, mw).slice(0, 14)) { g.fillText(t, x, y); y += h * 0.056; }
+    g.globalAlpha = 0.5;
+    g.textAlign = 'right';
+    g.font = `500 ${h * 0.022}px ${SERIF}`;
+    g.fillText(String(3 + i * 2), w * 0.86, h * 0.945);
+    g.globalAlpha = 1;
+    g.textAlign = 'left';
+    return;
+  }
   g.fillStyle = '#2a2018';
   const size = h * 0.062;
   const lines = titleLines(g, bk.title, mw, size);

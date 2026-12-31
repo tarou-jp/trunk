@@ -323,3 +323,17 @@ export function wrap(g, text, maxW) {
   if (line.trim()) out.push(line.trimEnd());
   return out;
 }
+
+// 題名を、ことばの切れ目で折る（中黒・空白・ひらがなのうしろ）。max 行に収まるまで、字を小さくする
+export function titleWrap(g, title, maxW, size, max = 3, font = F_GOTHIC) {
+  const parts = String(title).match(/[^・\sぁ-ん]*[ぁ-ん]*[・\s]?/g).filter(Boolean);
+  for (let s = size; ; s *= 0.95) {
+    g.font = `900 ${s}px ${font}`;
+    const lines = [];
+    for (const p of parts) {
+      const n = lines.length - 1;
+      if (n >= 0 && g.measureText((lines[n] + p).trimEnd()).width <= maxW) lines[n] += p; else lines.push(p);
+    }
+    if (s < 8 || (lines.length <= max && lines.every((t) => g.measureText(t.trimEnd()).width <= maxW))) return { lines: lines.map((t) => t.trimEnd()), size: s };
+  }
+}

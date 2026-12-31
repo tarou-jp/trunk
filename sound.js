@@ -594,6 +594,7 @@ export function createAudio() {
 
   let push = 1;       // 推進器の強さ 0〜1
   let jetG = null;
+  let ducked = false;
   function applyScene(tc = 0.25) {
     if (!ac) return;
     const now = ac.currentTime;
@@ -655,7 +656,13 @@ export function createAudio() {
     setMuted(v) {
       muted = !!v;
       try { localStorage.setItem('trunk-mute', muted ? '1' : '0'); } catch (err) { /* 保存できない環境 */ }
-      if (ac) master.gain.setTargetAtTime(muted ? 0 : 0.9, ac.currentTime, 0.04);
+      if (ac) master.gain.setTargetAtTime(muted || ducked ? 0 : 0.9, ac.currentTime, 0.04);
+    },
+    // 公式の曲や予告編が鳴っているあいだは、こちらの音を引っ込める（混ぜない）
+    duck(v) {
+      if (v === ducked) return;
+      ducked = v;
+      if (ac) master.gain.setTargetAtTime(muted || ducked ? 0 : 0.9, ac.currentTime + (v ? 0.12 : 0), 0.12);
     },
     sfx(name, delay = 0) {
       if (!ac || ac.state !== 'running' || !FX[name]) return;
@@ -680,7 +687,7 @@ export function createAudio() {
         warmed = true;
         (async () => {
           for (let i = 0; i < list.length; i++) {
-            if (list[i] && list[i].audio) continue;
+            if (list[i] && (list[i].audio || list[i].spotify)) continue;
             try { await load(i, list[i]); } catch (err) { /* 作れなければ、選ばれたときにもう一度 */ }
           }
         })();

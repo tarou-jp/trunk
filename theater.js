@@ -2,8 +2,9 @@
 // ポスターを押すと、その一本のリールが棚から出てくる。それをつかんで左の映写機の軸まで運ぶと、スクリーンに映る。
 
 import * as THREE from 'three';
-import { add, mat, glow, rboxG, boxG, flatG, Bag, board, cover, fit, mulberry, beamMaterial, panel, rr, iconBtn, wrap, F_GOTHIC, F_DOT } from './kit.js';
+import { add, mat, glow, rboxG, boxG, flatG, Bag, board, cover, fit, mulberry, beamMaterial, panel, rr, iconBtn, titleWrap, F_GOTHIC, F_DOT } from './kit.js';
 import { PI, v3, lathe, tube, rod, ballG, plate, frameG, softBox, extrude } from './parts.js';
+import { paintPrint, hasPrint } from './prints.js';
 import { slab, mitreG, drapeG, swagG, reelG, puff } from './forms.js';
 
 const shade = (hex, k) => `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
@@ -14,7 +15,7 @@ const sm = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 const colorsOf = (film) => film.colors || ['#141a3a', '#ff8a4a'];
 const INK = '230,223,204';
 
-// スクリーンに映す一枚：題名、監督と年、ひとこと。poster の画像があれば右に置く
+// スクリーンに映す一枚：題名、監督と年。poster の画像があれば右に置く
 function paintFilmPage(g, w, h, film, img) {
   const c = colorsOf(film);
   const bg = g.createLinearGradient(0, 0, w, h);
@@ -32,18 +33,13 @@ function paintFilmPage(g, w, h, film, img) {
   g.textAlign = 'left';
   g.textBaseline = 'middle';
   g.fillStyle = c[1];
-  g.fillRect(tx, h * 0.17, w * 0.07, h * 0.014);
+  g.fillRect(tx, h * 0.3, w * 0.07, h * 0.014);
   g.fillStyle = `rgb(${INK})`;
   fit(g, film.title, tw, h * 0.17, F_GOTHIC, 900);
-  g.fillText(film.title, tx, h * 0.33);
+  g.fillText(film.title, tx, h * 0.46);
   g.fillStyle = `rgba(${INK},0.66)`;
   g.font = `500 ${h * 0.058}px ${F_GOTHIC}`;
-  g.fillText([film.by, film.year].filter(Boolean).join('  '), tx, h * 0.48);
-  if (film.note) {
-    g.fillStyle = `rgba(${INK},0.88)`;
-    g.font = `400 ${h * 0.056}px ${F_GOTHIC}`;
-    wrap(g, film.note, tw).slice(0, 4).forEach((ln, k) => g.fillText(ln, tx, h * (0.64 + k * 0.09)));
-  }
+  g.fillText([film.by, film.year].filter(Boolean).join('  '), tx, h * 0.61);
 }
 
 // 掛けた直後に出る、数えおろしの画
@@ -85,12 +81,8 @@ function paintLabel(g, w, film) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillStyle = '#f1ead8';
-  const words = film.title.split(/\s+/);
-  const lines = words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [film.title];
-  lines.forEach((ln, k) => {
-    fit(g, ln, w * 0.6, w * 0.17, F_GOTHIC, 900);
-    g.fillText(ln, r, r + (k - (lines.length - 1) / 2) * w * 0.19);
-  });
+  const { lines, size } = titleWrap(g, film.title, w * 0.62, w * 0.17);
+  lines.forEach((ln, k) => g.fillText(ln, r, r + (k - (lines.length - 1) / 2) * size * 1.12));
   g.textAlign = 'left';
 }
 
@@ -105,29 +97,16 @@ function paintPoster(g, w, h, film, img, i) {
   bg.addColorStop(0, shade(c[0], 1.2)); bg.addColorStop(1, shade(c[0], 0.62));
   g.fillStyle = bg;
   g.fillRect(m, m, w - m * 2, h - m * 2);
-  g.save();
-  g.beginPath(); g.rect(m, m, w - m * 2, h - m * 2); g.clip();
-  g.fillStyle = c[1];
-  const cx = w / 2;
-  const cy = h * 0.36;
-  const k = i % 4;
-  if (k === 0) { g.beginPath(); g.arc(cx, cy, w * 0.24, 0, 6.3); g.fill(); }
-  else if (k === 1) { for (let j = 0; j < 4; j++) g.fillRect(w * 0.2, h * (0.2 + j * 0.09), w * (0.6 - j * 0.1), h * 0.04); }
-  else if (k === 2) { g.beginPath(); g.arc(cx, h * 0.52, w * 0.34, Math.PI, 0); g.fill(); }
-  else { g.beginPath(); g.moveTo(w * 0.2, h * 0.52); g.lineTo(cx, h * 0.16); g.lineTo(w * 0.8, h * 0.52); g.closePath(); g.fill(); }
-  g.restore();
+  if (hasPrint(film.art)) paintPrint(g, film.art, m, m, w - m * 2, h * 0.6 - m, c);
   g.textAlign = 'left';
   g.textBaseline = 'middle';
   g.fillStyle = '#f1ead8';
-  const words = film.title.split(/\s+/);
-  const lines = words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [film.title];
-  lines.forEach((ln, j) => {
-    fit(g, ln, w * 0.74, h * 0.105, F_GOTHIC, 900);
-    g.fillText(ln, w * 0.13, h * (0.68 + j * 0.105));
-  });
+  const { lines, size } = titleWrap(g, film.title, w * 0.76, h * 0.095);
+  const y0 = h * 0.755 - ((lines.length - 1) / 2) * size * 1.14;
+  lines.forEach((ln, j) => g.fillText(ln, w * 0.12, y0 + j * size * 1.14));
   g.fillStyle = 'rgba(241,234,216,0.7)';
   g.font = `500 ${h * 0.045}px ${F_GOTHIC}`;
-  g.fillText(film.year || '', w * 0.13, h * 0.9);
+  g.fillText(film.year || '', w * 0.12, h * 0.905);
 }
 
 // ───────────────────────── 部屋
@@ -360,7 +339,7 @@ export function buildTheater(ctx) {
   const RMIN = 0.0095;
   const RMAX = 0.0312;
   const wound = (k) => Math.sqrt(RMIN * RMIN + (RMAX * RMAX - RMIN * RMIN) * k);
-  const PLAY = 60;      // 一巻きが送り終わるまでの秒数
+  const PLAY = 200;     // 一巻きが送り終わるまでの秒数
   const REWIND = 2.6;   // 巻き戻しにかかる秒数
   const packG = new THREE.CylinderGeometry(1, 1, 0.0084, 40).rotateX(PI / 2);
   const packOn = (grp) => add(grp, packG, filmM);
@@ -552,6 +531,19 @@ export function buildTheater(ctx) {
   pbox.visible = false;
   station(hit(pbox, 'booth', 1, look, 1));
 
+  // 正面からスクリーンだけを見る眺め。ここで公式の予告編が流れる（main.js が cinema.js を呼ぶ）
+  const front = anchor(body, x0, scy, zb + 0.0095, 0, 0);
+  const cine = add(body, flatG(0.01, 0.01, 0.001), M.dark, x0, scy, zb + 0.001);
+  cine.visible = false;
+  hit(cine, 'booth', 2, front, 1);
+  Object.assign(cine.userData, { nocard: true, via: screen, pass: true });
+  Object.defineProperty(cine.userData, 'fit', { get: () => [SW * (innerWidth < 720 ? 1 : 1.08), SHh * 1.3] });   // 狭い画面では、幅いっぱい
+  const showing = () => (seated >= 0 && leader <= 0 && !reels[seated].rew && state.power !== false && films[seated].youtube ? films[seated] : null);
+  state.cinema = { hit: cine, screen, film: showing, size: [SW, SHh], cue: false };
+  // 部屋に寄っているとき、映っているスクリーンを押すと、その正面へ
+  screen.userData.next = () => (inRoom() && showing() ? cine : null);
+  let handed = false;   // 手で掛け替えた一本（はじめから掛かっている一本は、勝手に流さない）
+
   if (seated >= 0) drawScreen();
   let run = 0;
   let prevSel = null;
@@ -611,6 +603,7 @@ export function buildTheater(ctx) {
         c.pop = 1;
         sfx('place');
         leader = 1.05;
+        handed = true;
         shownN = 3;
         sfx('film');
         drawScreen();
@@ -626,6 +619,7 @@ export function buildTheater(ctx) {
         if (c.w === 0) { c.rew = false; leader = 1.05; shownN = 3; drawScreen(); }
       } else {
         c.w = Math.min(1, c.w + (dt / PLAY) * run);
+        if (c.w === 1 && state.sel === cine) c.w = 0.999;   // 予告編を見ているあいだは、巻き戻さない
         if (c.w === 1) { c.rew = true; drawScreen(); }
       }
       const rad = wound(1 - c.w);
@@ -642,6 +636,7 @@ export function buildTheater(ctx) {
       leader -= dt;
       const k = Math.max(1, Math.ceil(leader / 0.35));
       if (leader <= 0 || k !== shownN) { shownN = k; drawScreen(); }
+      if (leader <= 0 && handed) { handed = false; state.cinema.cue = true; }
     }
     const on = seated >= 0 && pw > 0.5 ? 1 : 0;
     run += (on - run) * Math.min(1, dt * 3);

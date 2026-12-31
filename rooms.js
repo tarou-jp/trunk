@@ -389,8 +389,6 @@ export function buildRooms(ctx) {
       const sec = hand(0.042, 0.0018, M.red, 0);
       ticks.push((t) => { sec.rotation.z = -Math.floor(t) * (PI / 30); });
     }
-    // 眠っている猫（作りは cat.js）
-    buildCat(ctx, -0.02, y + 0.0085, 0.185 + fz, 0.12);
     // 吊り下げの灯り
     {
       const x = -0.236;
@@ -439,9 +437,16 @@ export function buildRooms(ctx) {
     B.put(CL.cream, softBox(0.11, 0.036, 0.19, 0.017, { sx: 8, sy: 2, sz: 10, bump: puff(0.11, 0.19, 0.016) }), -0.612, y + 0.138, z, [0, 0, 0.1]);
     const wr = mulberry(77);
     const ph = [wr() * 6, wr() * 6, wr() * 6];
-    B.put(CL.rust, softBox(0.4, 0.04, 0.292, 0.018, { sx: 30, sy: 2, sz: 16, bump: (v, n) => {
+    // 毛布の上で、丸まって眠る猫（作りは cat.js）。乗っているところは沈んで、まわりが少し盛りあがる
+    const CAT = { x: -0.235, z: z + 0.028, sink: 0.0215 };
+    B.put(CL.rust, softBox(0.4, 0.04, 0.292, 0.018, { sx: 44, sy: 2, sz: 32, bump: (v, n) => {
       if (n.y > 0.3) v.y += 0.0045 * Math.sin(v.x * 34 + v.z * 21 + ph[0]) + 0.003 * Math.sin(v.x * 17 - v.z * 46 + ph[1]) + 0.006 * Math.sin(v.x * 9 + ph[2]);
+      if (n.y > 0.3) {
+        const e = Math.hypot((v.x - (CAT.x + 0.3)) / 0.088, (v.z - (CAT.z - z)) / 0.078);
+        v.y = THREE.MathUtils.lerp(CAT.sink - 0.004, v.y, THREE.MathUtils.smoothstep(e, 0.72, 1.25)) + 0.0035 * Math.exp(-(((e - 1.18) / 0.16) ** 2));
+      }
     } }), -0.3, y + 0.133, z);
+    buildCat(ctx, CAT.x, y + 0.133 + CAT.sink - 0.0045, CAT.z, 0.12);
     B.put(CL.rust, softBox(0.4, 0.075, 0.016, 0.007, { sx: 22, sy: 3, sz: 1, bump: (v) => { v.z += 0.004 * Math.sin(v.x * 40) * (0.5 - v.y * 12); } }), -0.3, y + 0.098, z + 0.146);
     B.put(CL.mustard, softBox(0.062, 0.024, 0.296, 0.011, { sx: 4, sy: 2, sz: 10 }), -0.497, y + 0.15, z);
     // スリッパ：平たい底と、つま先だけの甲

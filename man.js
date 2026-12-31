@@ -5,8 +5,9 @@
 // 道のりは一本の数 s で表す。s が決まれば、腰の位置と、どの段・どの床に手足があるかが決まる。
 
 import * as THREE from 'three';
-import { mat, add, paint, rr, mulberry, F_GOTHIC, Bag, rboxG } from './kit.js';
-import { PI, v3, lathe, softBox } from './parts.js';
+import { add, paint, rr, F_GOTHIC } from './kit.js';
+import { PI, v3 } from './parts.js';
+import { buildSuit, ARM, LEG, SOLE } from './suit.js';
 import { HATCH, TRAP } from './shaft.js';
 
 const clamp = THREE.MathUtils.clamp;
@@ -15,256 +16,18 @@ const mix = (a, b, k) => a + (b - a) * k;
 
 // 体の寸法。腰の高さが原点、背丈がおよそ 1。S 倍して置く
 const S = 0.3;
-const SH = v3(0.124, 0.285, 0);     // 肩
-const HP = v3(0.054, -0.03, 0);     // 股
-const ARM = [0.165, 0.19];          // 上腕、ひじから手のひら
-const LEG = [0.205, 0.205];         // もも、すね（くるぶしまで）
-const SOLE = 0.045;                 // くるぶしから靴底
 const STAND = (LEG[0] + LEG[1] + SOLE + 0.03) * S * 0.985;   // 立ったときの、床から腰まで
 
-// ───────────────────────── 形
-
-// 袖・ズボン：輪切りを重ねた筒。骨二本で、ひじ・ひざをなめらかに曲げる
-function limbG(prof, L1, side, bend, rings = 46, segs = 20) {
-  const curve = new THREE.CatmullRomCurve3(prof.map(([r, y]) => v3(r, y, 0)), false, 'centripetal');
-  const y0 = prof[0][1];
-  const y1 = prof[prof.length - 1][1];
-  const pos = []; const nor = []; const uv = []; const si = []; const sw = []; const idx = [];
-  for (let i = 0; i <= rings; i++) {
-    const p = curve.getPoint(i / rings);
-    const d = curve.getTangent(i / rings);
-    const w = smooth(-L1 + bend, -L1 - bend, p.y);
-    for (let j = 0; j <= segs; j++) {
-      const a = (j / segs) * PI * 2;
-      const r = Math.max(p.x, 1e-4);
-      pos.push(Math.sin(a) * r, p.y, Math.cos(a) * r);
-      const l = Math.hypot(d.x, d.y) || 1;
-      nor.push((Math.sin(a) * -d.y) / l, d.x / l, (Math.cos(a) * -d.y) / l);
-      uv.push(side > 0 ? j / segs : 1 - j / segs, 1 - (y0 - p.y) / (y0 - y1));
-      si.push(0, 1, 0, 0);
-      sw.push(1 - w, w, 0, 0);
-    }
-  }
-  for (let i = 0; i < rings; i++) for (let j = 0; j < segs; j++) {
-    const a = i * (segs + 1) + j;
-    const b = a + segs + 1;
-    idx.push(a, b, a + 1, b, b + 1, a + 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setIndex(idx);
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
-  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-  return g;
-}
-
-// 大きな襟：首の後ろで立ち上がり、肩の上へ翼のように広がって、前は開いている
-function collarG(n = 44, m = 14) {
-  const A = 2.62;
-  const pos = []; const idx = [];
-  const p = v3();
-  for (let i = 0; i <= n; i++) {
-    const a = mix(-A, A, i / n);          // 0 = 首の後ろ
-    const k = Math.abs(a) / A;
-    const end = Math.sqrt(Math.max(0, 1 - Math.max(0, (k - 0.8) / 0.2) ** 2));   // 先は丸く終わる
-    const back = Math.max(0, Math.cos(a)) ** 1.4;
-    const inR = 0.083;
-    const wide = 0.128 - 0.062 * back;
-    const yi = 0.338 + 0.035 * back;
-    const yo = 0.318 + 0.118 * back - 0.018 * smooth(0.55, 1, k);
-    const midR = inR + wide / 2;
-    const midY = (yi + yo) / 2;
-    const dr = (wide / 2) * end;
-    const dy = ((yo - yi) / 2) * end;
-    const len = Math.hypot(wide / 2, (yo - yi) / 2);
-    const nr = -((yo - yi) / 2) / len;
-    const ny = (wide / 2) / len;
-    const th = 0.0155 * Math.max(end, 0.05);
-    for (let j = 0; j <= m; j++) {
-      const b = (j / m) * PI * 2;
-      const c = Math.sign(Math.cos(b)) * Math.abs(Math.cos(b)) ** 0.7;   // 平たい、ふちの丸い断面
-      const s = Math.sign(Math.sin(b)) * Math.abs(Math.sin(b)) ** 0.8;
-      const bulge = 0.010 * (1 - c * c);
-      const r = midR + dr * c + nr * th * s;
-      p.set(Math.sin(a) * r * 1.02, midY + dy * c + ny * (th * s + bulge), -Math.cos(a) * r * 0.86);
-      pos.push(p.x, p.y, p.z);
-    }
-  }
-  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
-    const a = i * (m + 1) + j;
-    const b = a + m + 1;
-    idx.push(a, a + 1, b, b, a + 1, b + 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setIndex(idx);
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  // つなぎ目の法線をそろえる
-  const nn = g.attributes.normal;
-  for (let i = 0; i <= n; i++) {
-    const a = i * (m + 1);
-    const b = a + m;
-    p.set(nn.getX(a) + nn.getX(b), nn.getY(a) + nn.getY(b), nn.getZ(a) + nn.getZ(b)).normalize();
-    nn.setXYZ(a, p.x, p.y, p.z);
-    nn.setXYZ(b, p.x, p.y, p.z);
-  }
-  return g;
-}
-
-// 面：上のふちは水平に横まで回り、下へいくほど狭くなる、くさびの形
-function visorG(R, n = 30, m = 12) {
-  const pos = []; const idx = [];
-  for (let i = 0; i <= m + 2; i++) {
-    const v = clamp((i - 1) / m, 0, 1);
-    const el = mix(0.24, -0.82, v);
-    const half = mix(1.42, 0.5, v ** 0.9);
-    for (let j = 0; j <= n + 2; j++) {
-      const u = clamp((j - 1) / n, 0, 1);
-      const rim = i === 0 || i === m + 2 || j === 0 || j === n + 2;
-      const az = mix(-half, half, u);
-      const r = R * (rim ? 0.985 : 1.022);
-      pos.push(Math.sin(az) * Math.cos(el) * r, Math.sin(el) * r, Math.cos(az) * Math.cos(el) * r);
-    }
-  }
-  const w = n + 3;
-  for (let i = 0; i < m + 2; i++) for (let j = 0; j < n + 2; j++) {
-    const a = i * w + j;
-    idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setIndex(idx);
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
-const SUIT = '#c6baa0';
-const BLUE = '#2a9cc0';
-const BAND = '#7f93a0';
-
-// 生地：生成りに、使いこんだむら。外側に青い線、先に灰青の輪
-function suitTex(stripe, bands) {
-  return paint(256, 512, (g, w, h) => {
-    g.fillStyle = SUIT;
-    g.fillRect(0, 0, w, h);
-    const r = mulberry(stripe * 100 + bands.length);
-    for (let k = 0; k < 90; k++) {
-      const x = r() * w;
-      const y = r() * h;
-      const s = 14 + r() * 46;
-      const dark = r() < 0.6;
-      for (const wx of [x - w, x, x + w]) {   // 左右のふちで、むらが切れないように
-        const c = g.createRadialGradient(wx, y, 0, wx, y, s);
-        c.addColorStop(0, dark ? 'rgba(120,104,76,0.10)' : 'rgba(255,252,240,0.14)');
-        c.addColorStop(1, dark ? 'rgba(120,104,76,0)' : 'rgba(255,252,240,0)');
-        g.fillStyle = c;
-        g.fillRect(wx - s, y - s, s * 2, s * 2);
-      }
-    }
-    if (stripe) {
-      g.fillStyle = BLUE;
-      g.fillRect(w * 0.25 - 13, 0, 26, h * stripe);
-    }
-    for (const [a, b] of bands) {
-      g.fillStyle = BAND;
-      g.fillRect(0, h * a, w, h * (b - a));
-      g.fillStyle = 'rgba(30,40,50,0.45)';
-      g.fillRect(0, h * a, w, 3);
-      g.fillRect(0, h * b - 3, w, 3);
-      g.fillRect(0, h * ((a + b) / 2) - 2, w, 4);
-    }
-  });
-}
-
 export function buildMan(ctx) {
-  const { body, M, cloth, ticks, hit, anchor, audio, cell, hatch, roof, rope, ladder } = ctx;
+  const { body, M, ticks, hit, anchor, audio, cell, hatch, roof, rope, ladder } = ctx;
   const { F, HT, zb } = ctx.dims;
   const sfx = (n) => { if (audio) audio.sfx(n); };
 
-  // ── 素材
-  const weave = (m, u, v) => { m.normalMap = m.normalMap.clone(); m.normalMap.repeat.set(u, v); m.normalMap.needsUpdate = true; return m; };
-  const plain = weave(cloth(0xffffff, { map: suitTex(0, []), sheen: 0.35, bump: 0.3 }), 18, 16);
-  const armM = weave(cloth(0xffffff, { map: suitTex(0.86, [[0.885, 0.985]]), sheen: 0.35, bump: 0.3 }), 12, 18);
-  const legM = weave(cloth(0xffffff, { map: suitTex(0.5, [[0.86, 0.965]]), sheen: 0.35, bump: 0.3 }), 12, 22);
-  const collarM = mat(0xe9e6da, { roughness: 0.7 });
-  const helmM = mat(0x2fa3c4, { roughness: 0.42, metalness: 0.05 });
-  const visorM = mat(0x0b0e14, { roughness: 0.14, metalness: 0.55, envMapIntensity: 1.6 });
-  const bandM = mat(0x7f93a0, { roughness: 0.42, metalness: 0.35 });
-  const packM = mat(0x9fb2d2, { roughness: 0.55 });
-  const gloveM = mat(0x23272d, { roughness: 0.75 });
-  const bootM = mat(0xb9ab8d, { roughness: 0.8 });
-  const redM = mat(0xd8432e, { roughness: 0.65 });
-
-  // ── 体
+  // ── 体（形は suit.js）
   const man = new THREE.Group();
   man.scale.setScalar(S);
   body.add(man);
-  const part = (parent, geo, m, x = 0, y = 0, z = 0) => { const o = add(parent, geo, m, x, y, z); o.castShadow = true; o.receiveShadow = true; return o; };
-  {
-    // 上着：裾はズボンにかぶさり、腰に三本のうね、胸はふくらむ
-    const rib = (y, r) => [[r, y - 0.011], [r + 0.0065, y], [r, y + 0.011]];
-    const jk = lathe([[0.09, -0.046], [0.108, -0.05], [0.117, -0.043], [0.118, -0.026], [0.107, 0.022], ...rib(0.046, 0.102), ...rib(0.07, 0.102), ...rib(0.094, 0.104), [0.114, 0.13], [0.125, 0.18], [0.128, 0.225], [0.119, 0.272], [0.095, 0.312], [0.066, 0.335], [0.05, 0.342]], 40);
-    jk.scale(1, 1, 0.74);
-    part(man, jk, plain);
-    const pel = lathe([[0, -0.088], [0.04, -0.086], [0.076, -0.072], [0.1, -0.04], [0.104, 0], [0.08, 0.02]], 32);
-    pel.scale(1, 1, 0.76);
-    part(man, pel, plain);
-    part(man, collarG(), collarM);
-    part(man, lathe([[0.056, 0.335], [0.073, 0.335], [0.076, 0.341], [0.073, 0.347], [0.076, 0.353], [0.073, 0.36], [0.056, 0.362]], 30), bandM);
-    // 背中の荷：角の取れた、縦長の丸み
-    part(man, softBox(0.17, 0.25, 0.082, 0.04, { sx: 12, sy: 12, sz: 6 }), packM, 0, 0.17, -0.112);
-    const pb = new Bag();
-    for (const s of [-1, 1]) pb.put(bandM, rboxG(0.012, 0.22, 0.014, 0.004), s * 0.05, 0.17, -0.149);
-    pb.put(bandM, lathe([[0, 0], [0.018, 0], [0.018, 0.01], [0.012, 0.016], [0, 0.016]], 16), 0, 0.292, -0.112);
-    // 左胸の、赤い三本の垂れ
-    pb.put(redM, rboxG(0.07, 0.016, 0.014, 0.004), 0.05, 0.252, 0.0865, [-0.16, 0.34, 0]);
-    [-1, 0, 1].forEach((k) => pb.put(redM, rboxG(0.0195, 0.06, 0.009, 0.0035), 0.05 + k * 0.0225, 0.222 - (k === 0 ? 0.004 : 0), 0.0935 - k * 0.008 - (k === 1 ? 0.002 : 0), [0.03, 0.34, k * 0.06]));
-    pb.build(man, { cast: true, receive: true });
-  }
-  // 頭：青い丸いヘルメットに、黒いくさび形の面
-  const head = new THREE.Group();
-  head.position.set(0, 0.36, 0.004);
-  man.add(head);
-  const helm = part(head, new THREE.SphereGeometry(0.103, 40, 28).scale(1, 0.95, 1.03), helmM, 0, 0.078, 0);
-  part(head, visorG(0.103).scale(1, 0.95, 1.03), visorM, 0, 0.078, 0);
-  part(head, new THREE.TorusGeometry(0.06, 0.007, 8, 34).rotateX(PI / 2), bandM, 0, -0.004, 0);
-  for (const s of [-1, 1]) part(head, lathe([[0, 0], [0.02, 0], [0.02, 0.004], [0.013, 0.009], [0, 0.009]], 18).rotateZ(-s * PI / 2), bandM, s * 0.099, 0.052, -0.024);
-
-  // 手足
-  const makeLimb = (side, arm) => {
-    const L1 = arm ? ARM[0] : LEG[0];
-    const prof = arm
-      ? [[0.002, 0.052], [0.034, 0.046], [0.052, 0.022], [0.06, -0.02], [0.066, -0.075], [0.0645, -0.13], [0.061, -L1], [0.0625, -L1 - 0.035], [0.057, -L1 - 0.072], [0.0425, -L1 - 0.1], [0.036, -L1 - 0.112], [0.04, -L1 - 0.117], [0.04, -L1 - 0.126], [0.0365, -L1 - 0.1285], [0.04, -L1 - 0.131], [0.04, -L1 - 0.14], [0.034, -L1 - 0.143], [0.02, -L1 - 0.144]]
-      : [[0.002, 0.03], [0.045, 0.026], [0.064, 0], [0.0695, -0.05], [0.0645, -0.13], [0.059, -L1 + 0.01], [0.064, -L1 - 0.006], [0.059, -L1 - 0.021], [0.0645, -L1 - 0.037], [0.0585, -L1 - 0.053], [0.0635, -L1 - 0.069], [0.057, -L1 - 0.086], [0.053, -L1 - 0.12], [0.0565, -L1 - 0.128], [0.0565, -L1 - 0.14], [0.0525, -L1 - 0.144], [0.0565, -L1 - 0.148], [0.0565, -L1 - 0.16], [0.05, -L1 - 0.166], [0.047, -L1 - 0.2]];
-    const m = new THREE.SkinnedMesh(limbG(prof, L1, side, arm ? 0.055 : 0.05, arm ? 54 : 64), arm ? armM : legM);
-    const b0 = new THREE.Bone();
-    const b1 = new THREE.Bone();
-    man.add(b0, b1, m);
-    m.bind(new THREE.Skeleton([b0, b1], [new THREE.Matrix4(), new THREE.Matrix4().makeTranslation(0, L1, 0)]), new THREE.Matrix4());
-    m.frustumCulled = false;
-    m.castShadow = true;
-    m.receiveShadow = true;
-    return { side, arm, b0, b1, L1, L2: arm ? ARM[1] : LEG[1], root: v3(side * (arm ? SH.x : HP.x), arm ? SH.y : HP.y, 0) };
-  };
-  const arms = [makeLimb(1, true), makeLimb(-1, true)];    // 0 = その人の左
-  const legs = [makeLimb(1, false), makeLimb(-1, false)];
-  for (const a of arms) {   // 黒い手袋
-    const h = new Bag();
-    h.put(gloveM, softBox(0.05, 0.074, 0.034, 0.016, { sx: 6, sy: 7, sz: 4 }), 0, -ARM[1] - 0.004, 0.003);
-    h.put(gloveM, lathe([[0, -0.17], [0.026, -0.17], [0.029, -0.15], [0.031, -0.128], [0, -0.128]], 18));   // 手首
-    h.put(gloveM, new THREE.CapsuleGeometry(0.0115, 0.026, 4, 10), -a.side * 0.026, -ARM[1] + 0.006, 0.014, [0, 0, -a.side * 0.5]);
-    h.build(a.b1, { cast: true, receive: true });
-  }
-  for (const l of legs) {   // 靴
-    l.foot = new THREE.Group();
-    man.add(l.foot);
-    const f = new Bag();
-    f.put(bootM, softBox(0.078, 0.062, 0.142, 0.028, { sx: 8, sy: 6, sz: 12, bump: (v) => { if (v.y > 0) v.y -= 0.022 * smooth(-0.01, 0.07, v.z); } }), 0, -0.008, 0.024);
-    f.put(gloveM, softBox(0.083, 0.014, 0.15, 0.007, { sx: 8, sy: 2, sz: 12 }), 0, -SOLE + 0.007, 0.024);
-    f.build(l.foot, { cast: true, receive: true });
-  }
+  const { head, helm, arms, legs, pads } = buildSuit(ctx, man, ctx.content.owner.name.split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase()).slice(0, 3).join(''));
 
   // 二本の骨で、付け根 a から先 b へ届かせる。pole = ひじ・ひざの向き
   const d = v3(); const perp = v3(); const el = v3(); const end = v3(); const ax = v3(); const ay = v3(); const az = v3();
@@ -315,7 +78,7 @@ export function buildMan(ctx) {
     { kind: 'mantle', lad: lads.in, h: inTop, speed: 0.13, yaw: [PI, PI * 1.5], floor: HT,
       path: curve([ladder.x, inTop, ladder.z + OFFZ], [ladder.x, HT + 0.03, ladder.z + OFFZ], [ladder.x - 0.02, HT + 0.085, -0.255], [0.5, HT + STAND, -0.235]),
       plant: [v3(0.508, 0, -0.212), v3(0.494, 0, -0.258)] },
-    { kind: 'walk', speed: 0.19, floor: HT, narrow: true, path: curve([0.5, HT + STAND, -0.235], [0.46, HT + STAND, -0.12], [0.34, HT + STAND, -0.005], [0.17, HT + STAND, 0.045], [0, HT + STAND, 0.06]) },
+    { kind: 'walk', speed: 0.19, floor: HT, narrow: true, path: curve([0.5, HT + STAND, -0.235], [0.46, HT + STAND, -0.12], [0.34, HT + STAND, -0.005], [0.17, HT + STAND, 0.058], [0, HT + STAND, 0.065]) },
   ];
   let total = 0;
   for (const g of segs) {
@@ -373,8 +136,8 @@ export function buildMan(ctx) {
       o.knee[i].set(s * 0.75, 0.1, 0.7);
     }
   };
-  const relax = (o, i, sw) => {
-    off(o.hand[i], o.hip, o.yaw, (i ? -1 : 1) * 0.172 * S, -0.035 * S, (0.035 + sw) * S);
+  const relax = (o, i, sw, wide = 0.205, back = 0) => {   // back：狭い所で、手を後ろへ引く
+    off(o.hand[i], o.hip, o.yaw, (i ? -1 : 1) * wide * S, -0.03 * S, (0.035 + sw - back) * S);
     o.pole[i].set((i ? -1 : 1) * 0.25, -0.1, -1);
   };
   const STRIDE = 0.13;
@@ -409,7 +172,7 @@ export function buildMan(ctx) {
         const k = Math.floor(u);
         const e = smooth(0.4, 1, u - k);
         g.path.getPointAt(clamp((k + e - i / 2) * 0.05 + 0.0125, 0, g.len) / g.len, B);
-        o.foot[i].lerp(A.set(B.x + (i ? 1 : -1) * 0.026, g.floor + ANK + Math.sin(PI * e) * 0.01, B.z), sd);
+        o.foot[i].lerp(A.set(B.x + (i ? 1 : -1) * 0.026, g.floor + ANK + Math.sin(PI * e) * 0.007, B.z), sd);
       }
       o.yaw = near(o.yaw, PI, sd);
     }
@@ -422,9 +185,9 @@ export function buildMan(ctx) {
     o.lean = 0.07 * move;
     o.roll = Math.sin(u0 * PI * 2) * 0.03 * move;
     for (const i of [0, 1]) {
-      relax(o, i, Math.sin(u0 * PI * 2) * 0.075 * (i ? 1 : -1) * dir * move * (1 - nar * 0.8));
+      relax(o, i, Math.sin(u0 * PI * 2) * 0.075 * (i ? 1 : -1) * dir * move * (1 - nar * 0.8), 0.205 - 0.02 * nar, 0.15 * nar);
       if (nar > 0) o.pole[i].lerp(B.set((i ? -1 : 1) * Math.abs(Math.cos(o.yaw)), -0.3, -0.2), sd);
-      o.knee[i].set((i ? -1 : 1) * 0.12, 0, 1);
+      o.knee[i].set((i ? -1 : 1) * (0.12 + 0.88 * sd), 0, 1 - 0.8 * sd);   // 電池のきわでは、ひざを横へ開く
     }
   };
   // 穴のふちを越えて床に上がる：手でふちを押し、左足、右足の順にのせる
@@ -452,7 +215,7 @@ export function buildMan(ctx) {
   const idle = (o, t, up) => {   // up = いつもの場所から、何段ぶん上でつかまるか
     const IDLE = IDLE_Y + up;
     const dr = Math.sin(t * 0.8) * 0.004;
-    o.hip.set(rope.x + 0.105 + dr, IDLE + Math.sin(t * 1.1) * 0.003, rope.z + 0.045);
+    o.hip.set(rope.x + 0.105 + dr, IDLE + Math.sin(t * 1.1) * 0.003, rope.z + 0.057);   // 背中の荷が、はしごに当たらないところ
     o.yaw = 0.42 + Math.sin(t * 0.5) * 0.05;
     o.lean = 0;
     o.roll = -0.13 + Math.sin(t * 0.8) * 0.02;
@@ -482,7 +245,7 @@ export function buildMan(ctx) {
 
   // 電池を持ち上げて戻す。k = 経った秒
   const T = [0.9, 1.7, 2.9, 3.7, 4.4, 5.4];
-  const Z0 = 0.06;
+  const Z0 = 0.065;
   const GO = cell.home.z - cell.away.z;   // 受け台までの、前後の距離
   const held = v3();
   const lift = (o, k, seated) => {
@@ -501,7 +264,7 @@ export function buildMan(ctx) {
     const grip = smooth(0, 0.6, k) * (1 - smooth(T[3] + 0.08, T[4], k));
     for (const i of [0, 1]) {
       const s = i ? 1 : -1;
-      relax(o, i, 0);
+      relax(o, i, 0, 0.185, 0.15);
       o.pole[i].set((i ? -1 : 1), -0.3, -0.2);
       A.set(s * 0.066, held.y - 0.016 - 0.012 * up, (seated ? cell.home.z : held.z) + 0.055 - 0.012 * up);
       o.hand[i].lerp(A, grip);
@@ -729,6 +492,19 @@ export function buildMan(ctx) {
       reach(arms[i], sway(wp.copy(cur.hand[i])).applyMatrix4(inv), cur.pole[i]);
       reach(legs[i], sway(wp.copy(cur.foot[i])).applyMatrix4(inv), cur.knee[i]);
       legs[i].foot.rotation.set(-cur.lean + cur.toe[i], 0, -cur.roll);
+      // 肩の当て物は、腕と一緒に持ち上がる
+      const arm = arms[i];
+      const upK = ay.set(0, -1, 0).applyQuaternion(arm.b0.quaternion).y;
+      pads[i].rotation.z = arm.side * 0.62 * smooth(-0.35, 0.85, upK);
+      // 手：つかむときは握り、あとは開く。開いた手は、下げれば腿のほう、振れば前を向く
+      const hold = rap > 0 || (work > 0 && work < T[4]) || (g.kind !== 'walk' && !(i === 0 && hang > 0.5));
+      const open = !hold || (i === 0 && (wave > 0.2 || point > 0.2));
+      arm.gripG.visible = !open;
+      arm.openG.visible = open;
+      if (open) {
+        ax.set(-arm.side, 0, 0.25).lerp(A.set(0, 0, 1), i === 0 ? clamp(wave + point, 0, 1) : 0).applyQuaternion(wq.copy(arm.b1.quaternion).invert());
+        arm.hand.rotation.y = Math.atan2(-ax.x, -ax.z);
+      } else arm.hand.rotation.y = 0;
     }
 
     // ── 顔の向き：待っているときは、見ている人のほう。頼むときは、ときどきハッチを見上げる

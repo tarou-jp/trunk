@@ -900,10 +900,15 @@ export function paintTag(g, w, h, owner, contact) {
   g.fillText('NAME', w / 2, h * 0.29);
   g.fillText('MAIL', w / 2, h * 0.62);
   g.fillStyle = '#2a2a3a';
-  fit(g, owner.kana || owner.name, w * 0.72, w * 0.2, F_HAND, 400);
-  g.fillText(owner.kana || owner.name, w / 2, h * 0.39);
-  fit(g, owner.name, w * 0.74, w * 0.095, F_HAND, 400);
-  g.fillText(owner.name, w / 2, h * 0.49);
+  if (owner.kana) {
+    fit(g, owner.kana, w * 0.72, w * 0.2, F_HAND, 400);
+    g.fillText(owner.kana, w / 2, h * 0.39);
+    fit(g, owner.name, w * 0.74, w * 0.095, F_HAND, 400);
+    g.fillText(owner.name, w / 2, h * 0.49);
+  } else {
+    fit(g, owner.name, w * 0.72, w * 0.2, F_HAND, 400);
+    g.fillText(owner.name, w / 2, h * 0.43);
+  }
   g.strokeStyle = 'rgba(60,50,40,0.4)';
   g.lineWidth = 2;
   for (const y of [0.545, 0.78, 0.88]) { g.beginPath(); g.moveTo(w * 0.14, h * y); g.lineTo(w * 0.86, h * y); g.stroke(); }

@@ -85,10 +85,30 @@ a { color: inherit; }
   font-size: 20px;
   text-decoration: none;
 }
-.mail { display: block; margin-top: 16px; font-weight: 900; font-size: 20px; text-decoration: none; word-break: break-all; padding-right: 26px; }
-.mail:hover, .links a:hover { color: var(--amber); }
-.links { list-style: none; padding: 0; margin-top: 18px; display: flex; gap: 18px; font-size: 14px; }
-.links a { text-decoration: none; }
+
+/* レコードの公式プレーヤー。寄っているときはカードの場所に、離れたら右下に */
+.radio {
+  position: fixed;
+  z-index: 3;
+  top: 50%; right: 5vw;
+  width: min(340px, calc(100% - 24px));
+  height: 152px;
+  margin-top: -76px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.4s;
+}
+.radio.open { opacity: 1; visibility: visible; }
+.radio.side { transform: translate(calc(5vw - 24px), calc(50vh - 100px)); }
+.radio iframe { display: block; border: 0; }
+.tuned .card { opacity: 0; visibility: hidden; pointer-events: none; transition-delay: 0s; }
+
+/* スクリーンの予告編。この上には何も重ねない */
+.cinema { position: fixed; z-index: 4; background: #000; visibility: hidden; }
+.cinema.open { visibility: visible; }
+.cinema iframe { display: block; width: 100%; height: 100%; border: 0; }
+
+.card .story { font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; font-size: 15px; }
 
 /* 旅の写真 */
 .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -131,6 +151,11 @@ a { color: inherit; }
   }
   .card.open { transform: none; }
   .card h2 { font-size: 25px; }
+  .radio { top: auto; right: 12px; bottom: 12px; margin: 0; width: calc(100% - 24px); }
+  .radio.side { transform: none; }
+  /* 本や写真を見ているあいだは、いちばん上で薄くなる */
+  .radio.side.up { height: 80px; transform: translateY(calc(104px - 100dvh)); }
+  .radio.side.up iframe { height: 80px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -13,6 +13,8 @@ import { fontsReady } from './fonts.js';
 import { buildSky, MOON } from './sky.js';
 import { buildTrunk } from './trunk.js';
 import { albumOf } from './chest.js';
+import { createRadio } from './radio.js';
+import { createCinema } from './cinema.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('world');
@@ -59,24 +61,17 @@ function cardHtml(a) {
   }
   if (MEDIA[a.type]) {
     const m = MEDIA[a.type]()[a.index];
-    const link = m.url && m.url !== '#';
+    const url = m.spotify ? `https://open.spotify.com/track/${m.spotify}` : m.url;
+    const link = url && url !== '#';
     return `
       <p class="k">${esc([m.by, m.year].filter(Boolean).join(' — '))}</p>
       <h2>${esc(m.title)}</h2>
-      ${a.type === 'music' ? '<button class="play" data-play aria-label="再生・停止"><i></i></button>' : ''}
+      ${a.type === 'music' && !m.spotify ? '<button class="play" data-play aria-label="再生・停止"><i></i></button>' : ''}
+      ${m.story ? `<p class="story">${esc(m.story)}</p>` : ''}
       ${m.note ? `<p>${esc(m.note)}</p>` : ''}
-      ${link ? `<a class="go" href="${esc(m.url)}" target="_blank" rel="noopener">↗</a>` : ''}`;
+      ${link ? `<a class="go" href="${esc(url)}" target="_blank" rel="noopener">↗</a>` : ''}`;
   }
-  // 名札：名前と自己紹介、連絡先
-  const c = CONTENT.contact;
-  const o = CONTENT.owner;
-  return `
-    <p class="k">${esc(o.role)}</p>
-    <h2>${esc(o.name)}</h2>
-    ${o.about.map((t) => `<p>${esc(t)}</p>`).join('')}
-    <ul class="tags">${o.skills.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-    <a class="mail" href="mailto:${esc(c.mail)}">${esc(c.mail)}</a>
-    <ul class="links">${c.links.map(([k, v]) => `<li><a href="${esc(v)}" target="_blank" rel="noopener">${esc(k)} ↗</a></li>`).join('')}</ul>`;
+  return '';
 }
 
 async function start(step) {
@@ -339,6 +334,7 @@ async function start(step) {
     if (INSIDE.has(a.type) && !trunk.isOpen()) setLid(true);
     h = gate(h);
     a = h.userData.action;
+    if (h.userData.next && mode === 'object') h = h.userData.next() || h;   // 映っているスクリーン：その正面へ
     if (h.userData.tap && h.userData.tap() !== 'look') {   // 小さなボタン：その場で効く（'look' を返す物は、そのまま寄る）
       audio.sfx('tap');
       return;
@@ -414,7 +410,7 @@ async function start(step) {
     if (a.type === 'trip') return `${trips[a.index].name}${trips[a.index].date ? `　${trips[a.index].date}` : ''}`;
     if (a.type === 'work') return CONTENT.works[a.index].title;
     if (MEDIA[a.type]) return MEDIA[a.type]()[a.index].title;
-    return a.type === 'contact' ? 'プロフィール' : '';
+    return a.type === 'contact' ? CONTENT.owner.name : '';
   };
 
   function pick(x, y) {
@@ -597,7 +593,64 @@ async function start(step) {
   albumOf(CONTENT).flat().forEach((p, i) => srItem(`写真　${[p.name, p.date].filter(Boolean).join('　') || i + 1}`, trunk.find('photo', i)));
   srItem(`使っている技術　${CONTENT.owner.skills.join('、')}`, trunk.find('tools'));
   srItem('連絡先', trunk.find('letter'));
-  srItem(CONTENT.owner.name, trunk.find('contact'));
+  srItem(`${CONTENT.owner.name}　${CONTENT.contact.mail}`, trunk.find('contact'));
+
+  // ───────────────────────── 公式の曲と予告編
+
+  const radioEl = $('radio');
+  const radio = createRadio(radioEl);
+  const cinema = createCinema();
+  {
+    const tune = audio.music;
+    const own = { preload: tune.preload, start: tune.start, stop: tune.stop };
+    tune.preload = (i, al) => (al && al.spotify ? radio.load(al.spotify) : own.preload(i, al));
+    tune.start = (i, al, frac, moved) => {
+      if (!al || !al.spotify) { own.start(i, al, frac); return; }
+      audio.sfx('needle');
+      radio.start(al.spotify, frac, moved);
+    };
+    tune.stop = () => { if (radio.on) { radio.stop(); audio.sfx('lift', 0.1); } else own.stop(); };
+    // 再生盤のほうで押しても、針がついてくる
+    radio.onplay = () => { if (trunk.deck.want >= 0) trunk.deck.play = true; };
+    radio.onpause = () => { trunk.deck.play = false; };
+  }
+  const p0 = new THREE.Vector3();
+  const p1 = new THREE.Vector3();
+  const setClass = (el, name, v) => { if (el.classList.contains(name) !== v) el.classList.toggle(name, v); };
+  function officials() {
+    // 予告編：スクリーンの正面に落ち着いたら、同じ場所に出す
+    const c = trunk.cinema;
+    if (c.cue) {
+      c.cue = false;
+      if (mode === 'object' && !(grab && grab.on) && c.film() && ['film', 'booth', 'posters'].includes(focused.userData.action.type)) lookAt(c.hit);
+    }
+    const f = mode === 'object' && focused === c.hit ? c.film() : null;
+    const still = Math.abs(cur.r - goal.r) < goal.r * 0.004 && cur.tgt.distanceTo(goal.tgt) < 0.004 && Math.abs(cur.ph - goal.ph) < 0.004 && Math.abs(wrap(goal.th - cur.th)) < 0.004;
+    if (f && (still || cinema.on)) {
+      if (trunk.deck.play) trunk.deck.play = false;
+      const [sw, sh] = c.size;
+      p0.set(-sw / 2, sh / 2, 0).applyMatrix4(c.screen.matrixWorld).project(camera);
+      p1.set(sw / 2, -sh / 2, 0).applyMatrix4(c.screen.matrixWorld).project(camera);
+      if (still) {
+        const w = Math.max(356, ((p1.x - p0.x) / 2) * W);
+        const h = (w * sh) / sw;
+        cinema.show(f.youtube, `${f.title} 予告編`, ((p0.x + p1.x) / 4 + 0.5) * W - w / 2, (0.5 - (p0.y + p1.y) / 4) * H - h / 2, w, h);
+      }
+    } else cinema.hide();
+
+    // 曲：盤が載っているあいだ、再生盤を出す
+    const d = trunk.deck;
+    const al = d.want >= 0 ? MEDIA.music()[d.want] : null;
+    const a = focused ? focused.userData.action : null;
+    const there = !!a && a.type === 'music';
+    const show = !!al && !!al.spotify && !radio.failed && trunk.powered() && !cinema.on && (d.play || there);
+    const dock = there && a.index === d.want;
+    setClass(radioEl, 'open', show);
+    setClass(radioEl, 'side', !dock);
+    setClass(radioEl, 'up', cardOpen && !dock);
+    setClass(document.body, 'tuned', show && dock);
+    audio.duck(radio.on || cinema.on);
+  }
 
   // ───────────────────────── 毎フレーム
 
@@ -646,6 +699,7 @@ async function start(step) {
       grab.h.userData.grab.move(ray.ray);
     }
     film.uniforms.uT.value = t % 10;
+    officials();
 
     // 目印
     if (ptr.moved && ptr.inside && !ptrs.size) {
@@ -759,7 +813,7 @@ async function start(step) {
   return { redraw() { trunk.redraw(); } };
 }
 
-// 読み込み中の画面：小さなトランクが、点線の道のりを進む（形は index.html）。
+// 読み込み中の画面：トランクが宇宙を飛んでくる。用意ができたら、右上へ飛び去る（形は index.html）。
 // 進む先を先に渡しておけば、組み立てで手がふさがっていても、画面の側だけで動き続ける
 const STEPS = { fonts: 0.3, sky: 0.36, trunk: 0.42, rooms: 0.5, theater: 0.6, media: 0.66, decor: 0.72, shaft: 0.75, lights: 0.78, lid: 0.8, rig: 0.86, man: 0.9, compile: 0.95, first: 1 };
 const marks = [];
