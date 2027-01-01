@@ -157,6 +157,72 @@ const ART = {
     disc(g, x, y, u * 0.38, '#e8a93a');
   },
 
+  // ── 技術書の表紙
+  // 下から積みあげる、積み木の家
+  blocks(g, w, h, c) {
+    fall(g, w, h, shade(c[0], 0.62), c[0]);
+    const u = Math.min(w * 0.115, h * 0.135);
+    const gx = w / 2;
+    const gy = h * 0.9;
+    g.fillStyle = shade(c[0], 0.5); g.fillRect(0, gy, w, h);
+    const box = (x, y, bw, col) => {
+      const X = gx + x * u; const Y = gy - (y + 1) * u; const W = bw * u; const e = u * 0.06;
+      g.fillStyle = col; g.fillRect(X + e, Y + e, W - e * 2, u - e);
+      g.fillStyle = mix(col, '#ffffff', 0.25); g.fillRect(X + e, Y + e, W - e * 2, u * 0.13);
+      g.fillStyle = shade(col, 0.7); g.fillRect(X + W - e - u * 0.12, Y + e, u * 0.12, u - e);
+    };
+    const A = c[1]; const B = '#d8583a'; const C = '#4f9c93'; const D = '#f3e4c4';
+    [[-3, 0, 2, C], [-1, 0, 1, D], [1, 0, 2, B], [-3, 1, 1, A], [-2, 1, 2, B], [1, 1, 1, D], [2, 1, 1, C], [-3, 2, 2, D], [-1, 2, 1, C], [0, 2, 3, A]].forEach((b) => box(...b));
+    // 戸口
+    g.fillStyle = shade(c[0], 0.45); g.beginPath(); g.arc(gx + u * 0.5, gy - u * 1.35, u * 0.34, Math.PI, 0); g.lineTo(gx + u * 0.84, gy); g.lineTo(gx + u * 0.16, gy); g.fill();
+    // 屋根。いま、さいごの一つが降りてくる
+    g.fillStyle = B; g.beginPath(); g.moveTo(gx - u * 3.2, gy - u * 3.02); g.lineTo(gx - u * 0.9, gy - u * 4.3); g.lineTo(gx + u * 0.9, gy - u * 4.3); g.lineTo(gx + u * 3.2, gy - u * 3.02); g.fill();
+    g.save(); g.translate(gx + u * 1.6, gy - u * 5.35); g.rotate(0.2); g.translate(-gx, -gy); box(-0.5, -0.5, 1, A); g.restore();
+  },
+  // 一つの入口から、いくつもの箱へ枝分かれする線
+  network(g, w, h, c) {
+    fall(g, w, h, shade(c[0], 0.8), c[0]);
+    const X = (v) => w * v;
+    const rows = [[0.14, [0.5]], [0.38, [0.5]], [0.62, [0.17, 0.39, 0.61, 0.83]], [0.86, [0.28, 0.72]]];
+    g.strokeStyle = mix(c[1], c[0], 0.35); g.lineWidth = w * 0.011; g.lineJoin = 'round';
+    const link = (x0, y0, x1, y1) => { const m = (y0 + y1) / 2; g.beginPath(); g.moveTo(X(x0), h * y0); g.lineTo(X(x0), h * m); g.lineTo(X(x1), h * m); g.lineTo(X(x1), h * y1); g.stroke(); };
+    link(0.5, 0.14, 0.5, 0.38);
+    rows[2][1].forEach((x, i) => { link(0.5, 0.38, x, 0.62); link(x, 0.62, rows[3][1][i >> 1], 0.86); });
+    const r = h * 0.062;
+    disc(g, X(0.5), h * 0.14, r * 1.05, '#fff3dc');
+    g.fillStyle = c[1]; g.beginPath(); g.moveTo(X(0.5), h * 0.38 - r * 1.5); g.lineTo(X(0.5) + r * 1.7, h * 0.38); g.lineTo(X(0.5), h * 0.38 + r * 1.5); g.lineTo(X(0.5) - r * 1.7, h * 0.38); g.fill();
+    rows[2][1].forEach((x, i) => {
+      const s = r * 1.15;
+      g.fillStyle = ['#4f9c93', '#e8a03c', '#4f9c93', '#e0704a'][i]; g.fillRect(X(x) - s, h * 0.62 - s, s * 2, s * 2);
+      g.fillStyle = 'rgba(40,16,10,0.55)'; for (let k = 0; k < 3; k++) g.fillRect(X(x) - s * 0.66, h * 0.62 - s * 0.58 + k * s * 0.48, s * 0.9, s * 0.17);
+      disc(g, X(x) + s * 0.6, h * 0.62 - s * 0.5, s * 0.14, '#fff3dc');
+    });
+    rows[3][1].forEach((x) => {
+      const rx = r * 1.5; const ry = r * 0.5; const y = h * 0.86;
+      g.fillStyle = shade(c[1], 0.82); g.beginPath(); g.ellipse(X(x), y + r * 0.9, rx, ry, 0, 0, Math.PI); g.lineTo(X(x) - rx, y - r * 0.9); g.lineTo(X(x) + rx, y - r * 0.9); g.fill();
+      g.strokeStyle = shade(c[1], 0.55); g.lineWidth = w * 0.008; g.beginPath(); g.ellipse(X(x), y, rx, ry, 0, 0, Math.PI); g.stroke();
+      g.fillStyle = '#fff3dc'; g.beginPath(); g.ellipse(X(x), y - r * 0.9, rx, ry, 0, 0, 6.3); g.fill();
+    });
+  },
+  // のびあがるばねの先に、二枚の葉
+  coil(g, w, h, c) {
+    fall(g, w, h, shade(c[0], 0.7), c[0]);
+    disc(g, w / 2, h * 0.47, Math.min(w, h) * 0.4, mix(c[0], c[1], 0.22));
+    g.fillStyle = shade(c[0], 0.5); g.fillRect(0, h * 0.9, w, h);
+    const x = w / 2; const R = Math.min(w, h) * 0.15; const y0 = h * 0.87; const y1 = h * 0.4; const n = 6;
+    const P = (t) => [x + Math.cos(t * n * 6.283) * R * (1 - t * 0.25), y0 + (y1 - y0) * t + Math.sin(t * n * 6.283) * R * 0.3];
+    g.lineCap = 'round';
+    for (const back of [true, false]) for (let k = 0; k < n * 24; k++) {
+      const t = k / (n * 24); if ((Math.sin(t * n * 6.283) < 0) !== back) continue;
+      g.strokeStyle = back ? shade(c[1], 0.5) : '#e8a03c'; g.lineWidth = R * (back ? 0.19 : 0.24);
+      g.beginPath(); g.moveTo(...P(t)); g.lineTo(...P(t + 1 / (n * 24))); g.stroke();
+    }
+    g.fillStyle = '#d8583a'; g.beginPath(); g.roundRect(x - R * 1.35, y0 - R * 0.05, R * 2.7, R * 0.4, R * 0.12); g.fill();
+    const [ex, ey] = P(1);
+    g.strokeStyle = '#9cbf6a'; g.lineWidth = R * 0.2; g.beginPath(); g.moveTo(ex, ey); g.quadraticCurveTo(ex, ey - R * 0.5, x, ey - R * 0.95); g.stroke();
+    for (const [s, l, col] of [[-1, 1.5, '#7fa35a'], [1, 1.8, '#a9cc76']]) { const q = R * l; const yy = ey - R * 0.95; g.fillStyle = col; g.beginPath(); g.moveTo(x, yy); g.quadraticCurveTo(x + s * q * 0.15, yy - q * 0.8, x + s * q, yy - q * 0.62); g.quadraticCurveTo(x + s * q * 0.85, yy + q * 0.1, x, yy); g.fill(); }
+  },
+
   // ── レコードの表紙
   // 満ちた月と、潮
   tide(g, w, h, c) {

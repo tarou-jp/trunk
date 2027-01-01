@@ -50,6 +50,31 @@ function paintCover(g, w, h, bk, i, img) {
   g.fillStyle = 'rgba(0,0,0,0.16)';
   g.fillRect(w * 0.035, 0, w * 0.012, h);
 }
+// 日本語の題名は、背に縦書き。英字のつづりと長音・括弧は横に倒す
+function spineTate(g, w, h, title) {
+  const parts = title.match(/[A-Za-z0-9.+#' -]+|[^]/g);
+  const lay = (s) => {
+    g.font = `900 ${s}px ${F_GOTHIC}`;
+    return parts.map((p) => (/[A-Za-z0-9]/.test(p) ? g.measureText(p).width + s * 0.16 : p === '・' ? s * 0.6 : s * 1.04));
+  };
+  let s = w * 0.62;
+  let ls = lay(s);
+  const sum = () => ls.reduce((a, b) => a + b, 0);
+  while (sum() > h * 0.8 && s > 8) { s *= 0.97; ls = lay(s); }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  let y = h * 0.5 - sum() / 2;
+  parts.forEach((p, n) => {
+    g.save();
+    g.translate(w / 2, y + ls[n] / 2);
+    if (/[A-Za-z0-9ー（）「」〜]/.test(p)) g.rotate(Math.PI / 2);
+    g.fillText(p, 0, 0);
+    g.restore();
+    y += ls[n];
+  });
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left';
+}
 function paintSpine(g, w, h, bk, i) {
   const c = colorsOf(bk, i);
   g.fillStyle = c[0];
@@ -58,6 +83,7 @@ function paintSpine(g, w, h, bk, i) {
   g.fillRect(0, h * 0.055, w, h * 0.012);
   g.fillRect(0, h * 0.075, w, h * 0.004);
   g.fillRect(0, h * 0.93, w, h * 0.012);
+  if (/[ぁ-んァ-ヶ一-龠]/.test(bk.title)) { spineTate(g, w, h, bk.title); return; }
   g.save();
   g.translate(w / 2, h / 2);
   g.rotate(Math.PI / 2);
@@ -361,7 +387,7 @@ export function buildBooks(ctx) {
     sp.position.set(0, 0, -t2);
     g.add(sp);
     add(sp, boxG(cb, h + 0.003, w), coverM, -cb / 2, 0, t2).castShadow = true;
-    const sbd = board(64, 364);
+    const sbd = board(Math.round((728 * w) / (h + 0.003)), 728);   // 背の縦横の比に合わせる
     const drawS = () => sbd.draw((gg, ww, hh) => paintSpine(gg, ww, hh, bk, i));
     drawS();
     redraws.push(drawS);
@@ -571,8 +597,8 @@ export function buildBooks(ctx) {
     read.shelf = shelfHit(1, 0.34, 0.48, bx, F[1] + 0.245, front - 0.072, [0.42, 0.28], anchor(body, bx, F[1] + 0.365, front, 0, 0.05));
     let x = bx - 0.146;
     tech.forEach((bk, i) => {
-      const w = 0.024 + (i % 3) * 0.002;
-      const h = 0.09 + ((i * 7) % 4) * 0.002;
+      const w = 0.028 + ((i * 2) % 3) * 0.002;
+      const h = 0.094 + ((i * 2) % 3) * 0.0015;
       makeBook(bk, i, 'tech', { x: x + w / 2, y: y + h / 2 + 0.001, z: front - ((i * 5) % 3) * 0.003, w, h, d: 0.066, read, pip: i === 0 });
       x += w + 0.0022;
     });
