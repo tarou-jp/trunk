@@ -15,8 +15,8 @@ export function createRadio(host) {
   let want = false;     // 針が降りている
   let calm = 0;         // 自分で止めた直後の、遅れて届く知らせを聞き流す
   let late = 0;
-  // ready = 選んだ曲の再生盤が出せる
-  const r = { failed: false, on: false, onplay: null, onpause: null, get ready() { return !!now && now.ready; } };
+  // ready = 選んだ曲の再生盤が出せる。set(id) = その曲の盤が、いまプレーヤーに載っているか（載っていない曲は、決して鳴らさない）
+  const r = { failed: false, on: false, onplay: null, onpause: null, set: () => false, get ready() { return !!now && now.ready; } };
 
   const fail = () => { if (r.failed) return; r.failed = true; if (r.onfail) r.onfail(); };
   const boot = () => {
@@ -54,7 +54,7 @@ export function createRadio(host) {
           const d = e.data;
           if (d.duration) k.dur = d.duration;
           k.busy = !d.isPaused;
-          if (k.hush) { if (!d.isPaused) c.pause(); return; }   // 許しをもらうための、音にしない再生
+          if (!(want && k === now) && !r.set(k.id)) { if (!d.isPaused) c.pause(); return; }   // 盤を載せる前に鳴りだしたら、どれだけ遅れて来ても止める
           if (!d.isPaused && !d.isBuffering) {
             k.fresh = false;
             if (!k.playing && performance.now() > calm) {
@@ -78,17 +78,13 @@ export function createRadio(host) {
   // 押された瞬間なら、この曲の再生の許しをもらっておく
   function allow(k) {
     const u = navigator.userActivation;
-    if (!SHY || k.free || !k.ready || want || (u && !u.isActive)) return;
-    k.free = k.hush = true;
+    if (!SHY || k.free || !k.ready || want || r.set(k.id) || (u && !u.isActive)) return;
+    k.free = true;
     k.ctl.play();
-    setTimeout(() => k.ctl.pause(), 90);
-    clearTimeout(k.t);
-    k.t = setTimeout(() => { k.hush = false; }, 900);
+    k.ctl.pause();   // 音になる前に、すぐ止める
   }
   function go() {
     const k = now;
-    clearTimeout(k.t);
-    k.hush = false;
     if (k.seekTo >= 0 && k.dur) k.ctl.seek(Math.round((k.seekTo * k.dur) / 1000));
     k.seekTo = -1;
     if (k.fresh) k.ctl.play(); else k.ctl.resume();

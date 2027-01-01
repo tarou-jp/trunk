@@ -612,6 +612,7 @@ async function start(step) {
   const radioEl = $('radio');
   const radio = createRadio(radioEl);
   const cinema = createCinema();
+  radio.set = (id) => { const al = MEDIA.music()[trunk.deck.want]; return !!al && al.spotify === id; };
   {
     const tune = audio.music;
     const own = { preload: tune.preload, start: tune.start, stop: tune.stop };
@@ -628,10 +629,7 @@ async function start(step) {
     tune.stop = () => { if (radio.on) { radio.stop(); audio.sfx('lift', 0.1); } else own.stop(); };
     // 再生盤のほうで押しても、針がついてくる
     radio.onplay = () => {
-      const a = focused ? focused.userData.action : null;
-      const d = trunk.deck;
-      if (a && a.type === 'music' && a.index !== d.want) d.put(a.index);
-      else if (d.want >= 0) d.play = true;
+      if (trunk.deck.want >= 0) trunk.deck.play = true;
     };
     radio.onfail = () => { if (focused && focused.userData.action.type === 'music') openCard(focused.userData.action); };
     radio.onpause = () => { trunk.deck.play = false; };
@@ -700,12 +698,12 @@ async function start(step) {
     c.hole(cinema.showing);
     if (!cinema.showing) film.uniforms.uHole.value.set(2, 2, 2, 2);
 
-    // 曲：表紙を選んでいるあいだと、鳴っているあいだ、細い再生盤を下に出す
+    // 曲：盤を載せてから、細い再生盤を下に出す（載せる前に鳴らせるものは、置かない）
     const d = trunk.deck;
     const a = focused ? focused.userData.action : null;
     const dock = !!a && a.type === 'music';
     const al = MEDIA.music()[dock ? a.index : d.want];
-    const show = !!al && !!al.spotify && !radio.failed && !cinema.on && (dock || (d.play && trunk.powered()));
+    const show = !!al && !!al.spotify && !radio.failed && !cinema.on && (dock ? a.index === d.want : d.play && trunk.powered());
     setClass(radioEl, 'open', show && radio.ready);
     setClass(radioEl, 'up', cardOpen);
     jackets(dock);
