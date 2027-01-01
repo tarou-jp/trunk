@@ -1,40 +1,145 @@
-// スクリーンに映る公式の予告編。YouTube の公式プレーヤーを、スクリーンとぴったり同じ場所に置く。
-// 決まりごと：上に何も重ねない、200px より小さくしない、画面の外では流さない。だから、正面から寄っているあいだだけ出す。
+// スクリーンに映る公式の予告編。YouTube の公式プレーヤーを、スクリーンの四隅にぴったり張り付ける。
+// 部屋を見ていても、離れてトランクごと眺めていても、スクリーンが見えているあいだは映りつづける。
+// 決まりごと：プレーヤーの前に何も重ねない、200px より小さく組まない、見えないところで流さない。
+//   部屋で見ているあいだは何にも隠れず、いちばん前に出る。離れているあいだは絵の裏に回り、透かしたスクリーンごしに見える。
+//   半分より隠れる角度や、ほかの部屋にいるあいだは止めて待ち、また見えたら続きから流す。
+
+const HOST = 'https://www.youtube-nocookie.com';
+
+// 幅 w・高さ h の板を、四隅 q（左上・右上・右下・左下、px）へ写す
+function warp(w, h, q) {
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+  const dx1 = x1 - x2;
+  const dy1 = y1 - y2;
+  const dx2 = x3 - x2;
+  const dy2 = y3 - y2;
+  const sx = x0 - x1 + x2 - x3;
+  const sy = y0 - y1 + y2 - y3;
+  const den = dx1 * dy2 - dx2 * dy1;
+  const g = (sx * dy2 - dx2 * sy) / den;
+  const k = (dx1 * sy - sx * dy1) / den;
+  const m = [
+    (x1 - x0 + g * x1) / w, (y1 - y0 + g * y1) / w, 0, g / w,
+    (x3 - x0 + k * x3) / h, (y3 - y0 + k * y3) / h, 0, k / h,
+    0, 0, 1, 0,
+    x0, y0, 0, 1,
+  ];
+  return `matrix3d(${m.map((v) => v.toFixed(9)).join(',')})`;
+}
 
 export function createCinema() {
   const host = document.createElement('div');
   host.className = 'cinema';
   document.body.append(host);
-  let id = '';
-  let key = '';
-  let base = 0;
-  let ratio = 0;
-  return {
-    get on() { return !!id; },
-    // x, y, w, h：スクリーンの、画面の上での場所。毎コマ呼ばれ、端数まで合わせてスクリーンから離れない
-    show(next, title, x, y, w, h) {
-      if (id !== next || Math.abs(w - base) > base * 0.03) {   // 大きさは、出すときと、窓の大きさが変わったときだけ決め直す
-        base = Math.round(w);
-        ratio = h / w;
-        Object.assign(host.style, { width: `${base}px`, height: `${base * ratio}px` });
-      }
-      const k = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${(w / base).toFixed(5)})`;
-      if (k !== key) { key = k; host.style.transform = k; }
-      if (id === next) return;
-      id = next;
-      const f = document.createElement('iframe');
-      f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(next)}?autoplay=1&playsinline=1&rel=0&hl=ja`;
-      f.title = title;
+  let f = null;
+  let ready = false;
+  let id = '';          // プレーヤーに入っている一本
+  let want = false;     // 映写機が回していて、流したい
+  let run = false;      // こちらから再生を頼んである
+  let held = false;     // 見ている人が、自分で止めた
+  let state = -1;
+  let free = false;     // 再生の許し（iPhone は、押した瞬間にしかくれない）
+  let hush = 0;
+  let shown = false;    // いちどでも映った、または待ちきれず押してもらうことにした
+  let since = 0;
+  let L = 0;
+
+  const say = (func, ...args) => { if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), HOST); };
+  const paint = () => host.classList.toggle('open', want && run && shown);
+  const play = () => {
+    run = true;
+    since = performance.now();
+    clearTimeout(hush);
+    hush = 0;
+    say('unMute');
+    say('playVideo');
+  };
+
+  addEventListener('message', (e) => {
+    if (!f || e.source !== f.contentWindow || e.origin !== HOST) return;
+    let d;
+    try { d = JSON.parse(e.data); } catch (err) { return; }
+    if (d.event === 'onReady' || d.event === 'initialDelivery') {
+      if (!ready) { ready = true; if (want && run) play(); }
+    }
+    const s = d.event === 'onStateChange' ? d.info : d.event === 'infoDelivery' && d.info ? d.info.playerState : undefined;
+    if (typeof s !== 'number' || s === state) return;
+    const was = state;
+    state = s;
+    if (hush) return;
+    if (s === 1) { held = false; shown = true; }
+    else if (s === 2 && was === 1 && want && run) held = true;
+    else if (s === 0 && want) c.stop();   // 終わったら、題名の絵に戻る
+    paint();
+  });
+
+  const c = {
+    get on() { return want; },
+    get id() { return id; },
+    get rolling() { return run; },
+    get showing() { return host.classList.contains('open'); },
+    get live() { return want && state === 1; },
+    // 部屋に入ったら、先に呼び出しておく（まだ流さない）
+    prep(first) {
+      if (f || !first) return;
+      id = first;
+      f = document.createElement('iframe');
+      f.src = `${HOST}/embed/${encodeURIComponent(first)}?enablejsapi=1&playsinline=1&rel=0&hl=ja&origin=${encodeURIComponent(location.origin)}`;
       f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+      f.allowFullscreen = true;
       f.referrerPolicy = 'strict-origin-when-cross-origin';
-      host.replaceChildren(f);
-      host.classList.add('open');
+      f.title = '予告編';
+      const hello = setInterval(() => {
+        if (ready) { clearInterval(hello); return; }
+        if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), HOST);
+      }, 250);
+      setTimeout(() => clearInterval(hello), 20000);
+      host.append(f);
     },
-    hide() {
-      if (!id) return;
-      id = '';
-      host.classList.remove('open');
-      host.replaceChildren();
+    // ポスターを押した瞬間に呼ぶ：音を消して一瞬だけ回し、許しをもらっておく
+    allow() {
+      const u = navigator.userActivation;
+      if (free || !ready || want || (u && !u.isActive)) return;
+      free = true;
+      say('mute');
+      say('playVideo');
+      hush = setTimeout(() => { hush = 0; say('pauseVideo'); say('seekTo', 0, true); }, 300);
+    },
+    start(next, title) {
+      c.prep(next);
+      f.title = `${title} 予告編`;
+      want = true;
+      held = shown = run = false;
+      if (id !== next) { id = next; say('loadVideoById', next); } else say('seekTo', 0, true);
+      play();
+    },
+    stop() {
+      if (!want) return;
+      want = run = shown = false;
+      say('pauseVideo');
+      paint();
+      if (c.onend) c.onend();
+    },
+    // 毎コマ：四隅の場所。見えていないときは null。touch = この眺めでは、プレーヤーをじかに押せる
+    place(q, touch) {
+      if (!want) return;
+      if (!q) {
+        if (run) { run = false; say('pauseVideo'); paint(); }
+        return;
+      }
+      const wide = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]);
+      const need = Math.round(Math.max(356, wide));
+      if (!L || (touch && need > L * 1.02) || need > L * 1.6) {
+        L = need;
+        host.style.width = `${L}px`;
+        host.style.height = `${(L * 9) / 16}px`;
+      }
+      host.style.transform = warp(L, (L * 9) / 16, q);
+      host.classList.toggle('front', !!touch);
+      if (!run) { if (held) { run = true; } else play(); paint(); }
+      if (!shown && performance.now() - since > 3500) { shown = true; paint(); }   // 自動で流せなかった：再生ボタンを押してもらう
     },
   };
+  addEventListener('resize', () => { L = 0; });
+  return c;
 }

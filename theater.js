@@ -88,7 +88,7 @@ function paintLabel(g, w, film) {
 
 // 壁のポスター：色の地に、かんたんな図形と題名。poster の画像があれば、それを貼る
 function paintPoster(g, w, h, film, img, i) {
-  if (img) { cover(g, img, 0, 0, w, h); return; }
+  if (img) { cover(g, img, 0, 0, w, h); return; }   // 公式の予告編の、見出しの画像
   const c = colorsOf(film);
   g.fillStyle = '#e4dac2';
   g.fillRect(0, 0, w, h);
@@ -120,7 +120,7 @@ export function buildTheater(ctx) {
   const x0 = -0.13;            // スクリーンの中心
   const SW = 0.64;
   const SHh = 0.36;
-  const scy = y + 0.345;
+  const scy = y + 0.31;    // 離れて見たとき、上の床板とソファーの背のあいだに、まるごと見える高さ
   const velvet = cloth(0x8f3b22, { size: 0.02, sheen: 1, bump: 0.3 });
   const velvetD = cloth(0x5e2515, { size: 0.02, sheen: 1, bump: 0.3 });
   const carpet = cloth(0x18233f, { size: 0.016, sheen: 0.15, bump: 0.9 });
@@ -150,10 +150,10 @@ export function buildTheater(ctx) {
     fb.put(M.dark, flatG(SW + 0.03, SHh + 0.03, 0.004), x0, scy, zb + 0.005);
     fb.build(body, { cast: true, receive: true });
     // 束ねた幕（左右）：上は幅いっぱい、紐のところで外へ絞られ、下はまっすぐ落ちる
-    const tieY = y + 0.012 + 0.57 * 0.4;
+    const tieY = y + 0.012 + 0.54 * 0.4;
     for (const s of [-1, 1]) {
       const xo = x0 + s * (SW / 2 + 0.125);   // 幕は、いちばん開いた上のほうでも、スクリーンにかからない
-      B.put(velvet, drapeG(0.105, 0.57, -s, { pleats: 5, amp: 0.0085, tie: 0.4, waist: 0.5, foot: 0.64 }), xo, y + 0.012, zb + 0.03);
+      B.put(velvet, drapeG(0.105, 0.54, -s, { pleats: 5, amp: 0.0085, tie: 0.4, waist: 0.5, foot: 0.64 }), xo, y + 0.012, zb + 0.03);
       // 留め紐と房、壁の金具
       B.put(CL.mustard, tube([v3(xo + s * 0.002, tieY + 0.014, zb + 0.012), v3(xo - s * 0.01, tieY + 0.006, zb + 0.044), v3(xo - s * 0.034, tieY - 0.004, zb + 0.047), v3(xo - s * 0.057, tieY + 0.002, zb + 0.034), v3(xo - s * 0.06, tieY + 0.006, zb + 0.018)], 0.0038, { radial: 6, steps: 14 }));
       B.put(CL.mustard, lathe([[0, 0], [0.0075, 0.002], [0.0055, 0.03], [0.0068, 0.036], [0.003, 0.044], [0, 0.044]], 8), xo - s * 0.026, tieY - 0.048, zb + 0.05);
@@ -161,14 +161,14 @@ export function buildTheater(ctx) {
     }
     // 上の飾り幕：半円が並び、縁に金の紐。その上に真鍮の竿
     const vw = SW + 0.29;
-    B.put(velvetD, boxG(vw, 0.03, 0.026), x0, y + 0.588, zb + 0.02);
+    B.put(velvetD, boxG(vw, 0.03, 0.026), x0, y + 0.558, zb + 0.02);
     const sw = swagG(vw, 7, 0.022, 0.042, { amp: 0.014 });
-    B.put(velvetD, sw.cloth, x0, y + 0.603, zb + 0.036);
-    B.put(CL.mustard, tube(sw.hem, 0.003, { radial: 5, steps: 84 }), x0, y + 0.603, zb + 0.036);
-    B.put(M.brass, rod(v3(x0 - vw / 2 - 0.012, y + 0.606, zb + 0.036), v3(x0 + vw / 2 + 0.012, y + 0.606, zb + 0.036), 0.0065, 0.0065, 8));
+    B.put(velvetD, sw.cloth, x0, y + 0.573, zb + 0.036);
+    B.put(CL.mustard, tube(sw.hem, 0.003, { radial: 5, steps: 84 }), x0, y + 0.573, zb + 0.036);
+    B.put(M.brass, rod(v3(x0 - vw / 2 - 0.012, y + 0.576, zb + 0.036), v3(x0 + vw / 2 + 0.012, y + 0.576, zb + 0.036), 0.0065, 0.0065, 8));
     for (const s of [-1, 1]) {
-      B.put(M.brass, lathe([[0, 0], [0.008, 0], [0.008, 0.004], [0.005, 0.007], [0.011, 0.016], [0.009, 0.024], [0.003, 0.03], [0, 0.031]], 10), x0 + s * (vw / 2 + 0.012), y + 0.606, zb + 0.036, [0, 0, -s * PI / 2]);
-      B.put(M.brass, rod(v3(x0 + s * (vw / 2 - 0.03), y + 0.606, zb + 0.004), v3(x0 + s * (vw / 2 - 0.03), y + 0.606, zb + 0.036), 0.004, 0.004, 6));
+      B.put(M.brass, lathe([[0, 0], [0.008, 0], [0.008, 0.004], [0.005, 0.007], [0.011, 0.016], [0.009, 0.024], [0.003, 0.03], [0, 0.031]], 10), x0 + s * (vw / 2 + 0.012), y + 0.576, zb + 0.036, [0, 0, -s * PI / 2]);
+      B.put(M.brass, rod(v3(x0 + s * (vw / 2 - 0.03), y + 0.576, zb + 0.004), v3(x0 + s * (vw / 2 - 0.03), y + 0.576, zb + 0.036), 0.004, 0.004, 6));
     }
   }
   const sb = board(1024, 576);
@@ -183,14 +183,15 @@ export function buildTheater(ctx) {
   const drawScreen = () => sb.draw((g, w, h) => {
     if (seated < 0 || reels[seated].rew) paintBlank(g, w, h);
     else if (leader > 0) paintLeader(g, w, h, shownN);
-    else paintFilmPage(g, w, h, films[seated], imgs[seated]);
+    else paintFilmPage(g, w, h, films[seated]);
   });
   redraws.push(drawScreen);
 
   // ── 長椅子（スクリーンのほうを向いている）と、脇の小机
+  const sofa = { x: x0, z: 0.165 };
   {
-    const sx = x0;
-    const sz = 0.165;
+    const sx = sofa.x;
+    const sz = sofa.z;
     // 台と脚
     B.put(seatD, softBox(0.41, 0.05, 0.172, 0.016, { sx: 6, sy: 2, sz: 4 }), sx, y + 0.052, sz);
     for (const s of [-1, 1]) for (const dz of [-0.066, 0.066]) {
@@ -199,21 +200,21 @@ export function buildTheater(ctx) {
     // 背：うしろへ少し倒れ、こちらから見える側には縦の溝が並ぶ
     const arch = (x) => 0.012 * Math.max(0, 1 - (x / 0.2) ** 2);
     const roll = (x) => Math.abs(Math.sin((x / 0.0673) * PI)) ** 0.55;   // 縦の畝：まんなかがふくらみ、縫い目で谷になる
-    B.put(seatD, softBox(0.404, 0.156, 0.04, 0.017, { sx: 54, sy: 6, sz: 2, bump: (v, n) => {
-      const t = Math.max(0, v.y / 0.078);
+    B.put(seatD, softBox(0.404, 0.132, 0.04, 0.017, { sx: 54, sy: 6, sz: 2, bump: (v, n) => {
+      const t = Math.max(0, v.y / 0.066);
       if (n.z > 0.5) v.z += 0.009 * (roll(v.x) - 1) * Math.max(0, 1 - Math.max(0, -v.y / 0.07) ** 4);
       v.y += (arch(v.x) + 0.007 * (roll(v.x) - 1)) * t;
-    } }), sx, y + 0.152, sz + 0.082, [0.14, 0, 0]);
+    } }), sx, y + 0.14, sz + 0.082, [0.14, 0, 0]);
     {
       // 背の上のふちに、からし色の玉ぶち
       const pts = [];
-      for (let k = 0; k <= 60; k++) { const x = -0.192 + k * (0.384 / 60); pts.push(v3(x, 0.078 + arch(x) + 0.007 * (roll(x) - 1), 0.011)); }
-      B.put(CL.mustard, tube(pts, 0.003, { radial: 5, steps: 90 }), sx, y + 0.152, sz + 0.082, [0.14, 0, 0]);
+      for (let k = 0; k <= 60; k++) { const x = -0.192 + k * (0.384 / 60); pts.push(v3(x, 0.066 + arch(x) + 0.007 * (roll(x) - 1), 0.011)); }
+      B.put(CL.mustard, tube(pts, 0.003, { radial: 5, steps: 90 }), sx, y + 0.14, sz + 0.082, [0.14, 0, 0]);
     }
     for (const s of [-1, 1]) {
       // 座ぶとんと、背のふとん
       B.put(seat, softBox(0.178, 0.044, 0.14, 0.017, { sx: 8, sy: 2, sz: 8, bump: puff(0.178, 0.14, 0.008) }), sx + s * 0.09, y + 0.094, sz - 0.014);
-      B.put(seat, softBox(0.176, 0.104, 0.04, 0.018, { sx: 8, sy: 6, sz: 2, bump: (v, n) => { if (n.z < -0.3) v.z -= 0.008 * Math.max(0, 1 - (v.x / 0.088) ** 2) * Math.max(0, 1 - (v.y / 0.052) ** 2); } }), sx + s * 0.09, y + 0.166, sz + 0.05, [0.14, 0, 0]);
+      B.put(seat, softBox(0.176, 0.104, 0.04, 0.018, { sx: 8, sy: 6, sz: 2, bump: (v, n) => { if (n.z < -0.3) v.z -= 0.008 * Math.max(0, 1 - (v.x / 0.088) ** 2) * Math.max(0, 1 - (v.y / 0.052) ** 2); } }), sx + s * 0.09, y + 0.154, sz + 0.05, [0.14, 0, 0]);
       // 肘：丸く巻いた形。前後の端にくるみ釦
       B.put(seatD, softBox(0.05, 0.1, 0.188, 0.014, { sx: 2, sy: 4, sz: 6 }), sx + s * 0.211, y + 0.078, sz);
       B.put(seatD, new THREE.CylinderGeometry(0.031, 0.031, 0.19, 16), sx + s * 0.217, y + 0.134, sz, [PI / 2, 0, 0]);
@@ -222,7 +223,7 @@ export function buildTheater(ctx) {
         B.put(CL.mustard, ballG(0.0058, 8), sx + s * 0.217, y + 0.134, sz + e * 0.1015);
       }
     }
-    B.put(CL.mustard, softBox(0.072, 0.066, 0.03, 0.014, { sx: 6, sy: 6, sz: 2, bump: (v) => { v.z += Math.sign(v.z) * 0.007 * Math.max(0, 1 - (v.x / 0.036) ** 2) * Math.max(0, 1 - (v.y / 0.033) ** 2); } }), sx - 0.12, y + 0.156, sz + 0.03, [0.3, 0.2, 0.1]);
+    B.put(CL.mustard, softBox(0.072, 0.066, 0.03, 0.014, { sx: 6, sy: 6, sz: 2, bump: (v) => { v.z += Math.sign(v.z) * 0.007 * Math.max(0, 1 - (v.x / 0.036) ** 2) * Math.max(0, 1 - (v.y / 0.033) ** 2); } }), sx - 0.12, y + 0.15, sz + 0.03, [0.3, 0.2, 0.1]);
     // 小机：挽き物の一本脚に三つ足、ふちの立った天板。ポップコーンと飲み物
     const tx = sx + 0.3;
     const tz = sz - 0.065;   // 座った人の手が届く、肘掛けの前寄り
@@ -260,7 +261,7 @@ export function buildTheater(ctx) {
 
   const clamp = THREE.MathUtils.clamp;
   const UP = v3(0, 1, 0);
-  const look = anchor(body, -0.045, y + 0.315, 0.1, 0, 0.04);   // 映写機の奥行きで枠を決める（手前の物が切れないように）
+  const look = anchor(body, -0.045, y + 0.315, 0.1, 0, 0.13);   // 映写機の奥行きで枠を決める（手前の物が切れないように）。少し上から見て、ソファーの背がスクリーンにかからないようにする
   const station = (m) => { m.userData.fit = [1.36, 0.7]; m.userData.nocard = true; return m; };
   const inRoom = () => !!state.sel && ['film', 'booth', 'posters'].includes(state.sel.userData.action.type);
   const n = films.length;
@@ -268,18 +269,18 @@ export function buildTheater(ctx) {
 
   // ── 右の壁：映画のポスターが並び、その下にフィルムの棚。
   //    ポスターを押すと、その一本のリールが棚の口から出てきて、棚の上の受けに立つ
-  const cols = Math.max(1, Math.ceil(n / 2));
+  const cols = 1;   // 横長の一枚絵を、縦に並べる
   const KX = 0.458;
   const KW = 0.184;
   const kz = zb + 0.062;
   const KTOP = y + 0.13;
   const slotW = (KW - 0.014) / Math.max(n, 1);
-  const PWd = Math.min(0.084, (KW - (cols - 1) * 0.012) / cols);
-  const PHt = PWd * 1.43;
+  const PHt = Math.min(0.079, (0.352 - (n - 1) * 0.0125) / Math.max(1, n));
+  const PWd = (PHt * 16) / 9;
   const colX = (i) => KX + ((i % cols) - (cols - 1) / 2) * (PWd + 0.012);
-  const rowY = (i) => y + 0.4425 - Math.floor(i / cols) * (PHt + 0.015);
+  const rowY = (i) => y + 0.572 - PHt / 2 - i * (PHt + 0.0125);
   const SLOT = films.map((_, i) => v3(KX + (i - (n - 1) / 2) * slotW, y + 0.081, kz + 0.008));
-  const REST = films.map((_, i) => v3(colX(i), KTOP + 0.0045 + RR, kz + 0.02));
+  const REST = films.map((_, i) => v3(KX + (i % 2 ? 0.042 : -0.042), KTOP + 0.0045 + RR, kz + 0.02));
   {
     const y0 = y + 0.036;
     const mid = (y0 + KTOP) / 2;
@@ -298,13 +299,13 @@ export function buildTheater(ctx) {
     for (const s of [-1, 1]) B.put(M.brass, ballG(0.004, 8), KX + s * (KW / 2 - 0.014), KTOP + 0.006, kz + 0.02);
   }
   // ポスターの壁：部屋の眺めから、もう一段寄ったところ。棚の上に出てくるリールまで入る
-  const near = anchor(body, KX, y + 0.302, zb + 0.03, 0, 0);
-  const wall = add(body, flatG(KW + 0.03, 0.5, 0.002), M.dark, KX, y + 0.28, zb + 0.004);
+  const near = anchor(body, KX, y + 0.362, zb + 0.03, 0, 0);
+  const wall = add(body, flatG(KW + 0.03, 0.58, 0.002), M.dark, KX, y + 0.31, zb + 0.004);
   wall.visible = false;
-  const close = (m) => { m.userData.fit = [0.24, 0.45]; m.userData.nocard = true; return m; };
+  const close = (m) => { m.userData.fit = [0.24, 0.45]; m.userData.low = true; m.userData.nocard = true; return m; };
   close(hit(wall, 'posters', 0, near, 1));
   const posters = films.map((film, i) => {
-    const pb = board(256, 366);
+    const pb = board(512, 288);
     const draw = () => pb.draw((g, w, h) => paintPoster(g, w, h, film, imgs[i], i));
     draw();
     redraws.push(draw);
@@ -314,7 +315,7 @@ export function buildTheater(ctx) {
     B.put(M.walnut, frameG(PWd + 0.011, PHt + 0.011, 0.006, 0.007, 0.0015), colX(i), rowY(i), zb + 0.006);
     close(hit(m, 'film', i, near, 1));
     m.userData.via = wall;
-    loadImg(film.poster, (im) => { imgs[i] = im; draw(); if (seated === i) drawScreen(); });
+    loadImg(film.still, (im) => { imgs[i] = im; draw(); });
     return m;
   });
 
@@ -531,19 +532,60 @@ export function buildTheater(ctx) {
   pbox.visible = false;
   station(hit(pbox, 'booth', 1, look, 1));
 
-  // 正面からスクリーンだけを見る眺め。ここで公式の予告編が流れる（main.js が cinema.js を呼ぶ）
-  const front = anchor(body, x0, scy, zb + 0.0095, 0, 0);
-  const cine = add(body, flatG(0.01, 0.01, 0.001), M.dark, x0, scy, zb + 0.001);
-  cine.visible = false;
-  hit(cine, 'booth', 2, front, 1);
-  Object.assign(cine.userData, { nocard: true, via: screen, pass: true });
-  Object.defineProperty(cine.userData, 'fit', { get: () => [(SW * innerWidth) / Math.max(Math.min(356, innerWidth), innerWidth * (innerWidth < 720 ? 0.87 : 0.84)), SHh * 1.3] });   // 枠と幕が両脇に見えるところまで引く。映像は幅 356px（YouTube の決まりの下限）を切らない
+  // 公式の予告編は、このスクリーンに張り付けて映す（main.js が cinema.js を呼ぶ）
   const showing = () => (seated >= 0 && leader <= 0 && !reels[seated].rew && state.power !== false && films[seated].youtube ? films[seated] : null);
-  // 距離 r から見るとき、ソファーの背がスクリーンの下の縁にかからないために、目をどれだけ上げるか
-  const lift = (r) => { const k = r / Math.max(0.05, r - 0.605); return Math.max(0, (SHh / 2 + 0.01 - 0.1 * k) / (k - 1) + 0.04); };
-  state.cinema = { hit: cine, screen, film: showing, size: [SW, SHh], cue: false, lift };
-  // 部屋に寄っているとき、映っているスクリーンを押すと、その正面へ
-  screen.userData.next = () => (inRoom() && showing() ? cine : null);
+  // 目の位置 e（本体の中の座標）から、スクリーンのどれだけが見えているか（0〜1）。手前の物を箱に見立てて、点ごとに確かめる
+  const back = sofa.x;
+  const BOXES = [
+    [back - 0.207, y + 0.07, sofa.z + 0.055, back + 0.207, y + 0.228, sofa.z + 0.12],        // 背
+    [back - 0.25, y, sofa.z - 0.1, back + 0.25, y + 0.168, sofa.z + 0.104],                 // 肘と座
+    [back + 0.24, y, sofa.z - 0.125, back + 0.356, y + 0.19, sofa.z - 0.01],                // 小机と飲み物
+    [PXp - 0.1, y, PZp - 0.1, PXp + 0.11, y + 0.35, PZp + 0.11],                            // 映写機
+    [x0 - SW / 2 - 0.13, y, zb, x0 - SW / 2 - 0.02, y + 0.6, zb + 0.045],                   // 左の幕
+    [x0 + SW / 2 + 0.02, y, zb, x0 + SW / 2 + 0.13, y + 0.6, zb + 0.045],                   // 右の幕
+    [x0 - SW / 2 - 0.15, y + 0.508, zb, x0 + SW / 2 + 0.15, y + 0.59, zb + 0.055],           // 上の飾り幕
+    [0.33, y, 0.2, 0.51, y + 0.7, 0.34],                                                    // 縄ばしご
+    [KX - KW / 2 - 0.01, y, zb, KX + KW / 2 + 0.01, y + 0.215, kz + 0.06],                  // フィルムの棚
+  ];
+  const EDGE = [];
+  for (const u of [-0.49, -0.25, 0, 0.25, 0.49]) for (const v of [-0.48, 0, 0.48]) EDGE.push([x0 + u * SW, scy + v * SHh]);
+  const sz0 = zb + 0.0095;
+  const through = (b, e, px, py) => {
+    let lo = 0;
+    let hi = 1;
+    const p = [px, py, sz0];
+    const s = [e.x - px, e.y - py, e.z - sz0];
+    for (let k = 0; k < 3; k++) {
+      if (Math.abs(s[k]) < 1e-9) { if (p[k] < b[k] || p[k] > b[k + 3]) return false; continue; }
+      let n0 = (b[k] - p[k]) / s[k];
+      let n1 = (b[k + 3] - p[k]) / s[k];
+      if (n0 > n1) [n0, n1] = [n1, n0];
+      lo = Math.max(lo, n0);
+      hi = Math.min(hi, n1);
+      if (lo > hi) return false;
+    }
+    return true;
+  };
+  const clear = (e) => {
+    if (e.z < zf) return 0;
+    let n = 0;
+    for (const [px, py] of EDGE) {
+      const k = (zf - sz0) / (e.z - sz0);   // 部屋の口を通り抜けるところ
+      const mx = px + (e.x - px) * k;
+      const my = py + (e.y - py) * k;
+      if (mx < IX0 || mx > IX1 || my < y || my > C[0] - 0.014) continue;
+      if (!BOXES.some((b) => through(b, e, px, py))) n++;
+    }
+    return n / EDGE.length;
+  };
+  state.cinema = { screen, film: showing, size: [SW, SHh], cue: false, live: false, go: null, clear, first: () => (films[Math.max(0, seated)] || {}).youtube };
+  // 部屋に寄っているとき、題名の映っているスクリーンを押すと、その場で予告編が流れる
+  // 映っているあいだ、スクリーンは透かして、うしろの映像を見せる（手前の物は、ちゃんと手前に来る）
+  const pane = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, transparent: false, blending: THREE.NoBlending, toneMapped: false });
+  pane.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = vec4(0.);'); };
+  const lit0 = screen.material;
+  state.cinema.hole = (v) => { screen.material = v ? pane : lit0; };
+  screen.userData.tap = () => (inRoom() && showing() && state.cinema.go && !state.cinema.live ? state.cinema.go() : 'look');
   let handed = false;   // 手で掛け替えた一本（はじめから掛かっている一本は、勝手に流さない）
 
   if (seated >= 0) drawScreen();
@@ -621,7 +663,7 @@ export function buildTheater(ctx) {
         if (c.w === 0) { c.rew = false; leader = 1.05; shownN = 3; drawScreen(); }
       } else {
         c.w = Math.min(1, c.w + (dt / PLAY) * run);
-        if (c.w === 1 && state.sel === cine) c.w = 0.999;   // 予告編を見ているあいだは、巻き戻さない
+        if (c.w === 1 && state.cinema.live) c.w = 0.999;   // 予告編を見ているあいだは、巻き戻さない
         if (c.w === 1) { c.rew = true; drawScreen(); }
       }
       const rad = wound(1 - c.w);
@@ -657,6 +699,6 @@ export function buildTheater(ctx) {
     const sel = inRoom();
     const fl = 0.94 + 0.06 * Math.sin(t * 31) * Math.sin(t * 17.3);
     beam.material.uniforms.uK.value = (sel ? 0.05 : 0.03) * fl * lit;
-    screen.material.emissiveIntensity = (0.1 + (sel ? 0.58 : 0.36) * fl * lit) * pw;
+    lit0.emissiveIntensity = (0.1 + (sel ? 0.58 : 0.36) * fl * lit) * pw;
   });
 }

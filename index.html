@@ -51,14 +51,44 @@
     @media (max-width: 720px) { .boot .tilt { transform: rotate(20deg) scale(0.8); } }
     @media (prefers-reduced-motion: reduce) { .boot .air i, .boot .sway, .boot .jet, .boot .puff, .boot .go { animation: none; } .boot .air i, .boot .puff { display: none; } .boot.gone .leave { opacity: 0; transform: none; transition: opacity 0.4s; } }
   </style>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=ef42f677">
   <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-      }
-    }
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+    "./art.js": "./art.js?v=b95c9fc9",
+    "./books.js": "./books.js?v=e255700c",
+    "./cat.js": "./cat.js?v=c4f10f14",
+    "./chest.js": "./chest.js?v=bccf85dc",
+    "./cinema.js": "./cinema.js?v=4f24af3b",
+    "./content.js": "./content.js?v=98bc0077",
+    "./covers.js": "./covers.js?v=0d2c09d8",
+    "./decor.js": "./decor.js?v=7c8756c5",
+    "./fonts.js": "./fonts.js?v=486ed069",
+    "./forms.js": "./forms.js?v=e7c589d2",
+    "./japan.js": "./japan.js?v=2398c2b5",
+    "./kit.js": "./kit.js?v=d88c89b3",
+    "./letter.js": "./letter.js?v=1fb2d290",
+    "./lid.js": "./lid.js?v=df8ff7d3",
+    "./light.js": "./light.js?v=44ffd410",
+    "./man.js": "./man.js?v=2e9b1e58",
+    "./media.js": "./media.js?v=310fab17",
+    "./parts.js": "./parts.js?v=5eb0bd11",
+    "./prints.js": "./prints.js?v=8b136815",
+    "./radio.js": "./radio.js?v=af4e4387",
+    "./rig.js": "./rig.js?v=d2932258",
+    "./rooms.js": "./rooms.js?v=9d15fe8b",
+    "./shaft.js": "./shaft.js?v=88c186de",
+    "./sky.js": "./sky.js?v=07e2e266",
+    "./sound.js": "./sound.js?v=463ac395",
+    "./suit.js": "./suit.js?v=ac43066c",
+    "./theater.js": "./theater.js?v=252bdb8a",
+    "./travel.js": "./travel.js?v=fbc1b062",
+    "./trunk.js": "./trunk.js?v=0e719c21",
+    "./works.js": "./works.js?v=a7cfcb11"
+  }
+}
   </script>
   <!-- 部品を順番待ちせず、いっぺんに取り寄せる -->
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
@@ -74,37 +104,37 @@
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/OutputShader.js">
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js">
-  <link rel="modulepreload" href="main.js">
-  <link rel="modulepreload" href="fonts.js">
-  <link rel="modulepreload" href="content.js">
-  <link rel="modulepreload" href="sound.js">
-  <link rel="modulepreload" href="kit.js">
-  <link rel="modulepreload" href="sky.js">
-  <link rel="modulepreload" href="trunk.js">
-  <link rel="modulepreload" href="chest.js">
-  <link rel="modulepreload" href="parts.js">
-  <link rel="modulepreload" href="forms.js">
-  <link rel="modulepreload" href="rooms.js">
-  <link rel="modulepreload" href="works.js">
-  <link rel="modulepreload" href="cat.js">
-  <link rel="modulepreload" href="theater.js">
-  <link rel="modulepreload" href="art.js">
-  <link rel="modulepreload" href="media.js">
-  <link rel="modulepreload" href="books.js">
-  <link rel="modulepreload" href="decor.js">
-  <link rel="modulepreload" href="shaft.js">
-  <link rel="modulepreload" href="light.js">
-  <link rel="modulepreload" href="lid.js">
-  <link rel="modulepreload" href="travel.js">
-  <link rel="modulepreload" href="japan.js">
-  <link rel="modulepreload" href="letter.js">
-  <link rel="modulepreload" href="rig.js">
-  <link rel="modulepreload" href="man.js">
-  <link rel="modulepreload" href="suit.js">
-  <link rel="modulepreload" href="prints.js">
-  <link rel="modulepreload" href="radio.js">
-  <link rel="modulepreload" href="covers.js">
-  <link rel="modulepreload" href="cinema.js">
+  <link rel="modulepreload" href="main.js?v=fc20d3de">
+  <link rel="modulepreload" href="fonts.js?v=486ed069">
+  <link rel="modulepreload" href="content.js?v=98bc0077">
+  <link rel="modulepreload" href="sound.js?v=463ac395">
+  <link rel="modulepreload" href="kit.js?v=d88c89b3">
+  <link rel="modulepreload" href="sky.js?v=07e2e266">
+  <link rel="modulepreload" href="trunk.js?v=0e719c21">
+  <link rel="modulepreload" href="chest.js?v=bccf85dc">
+  <link rel="modulepreload" href="parts.js?v=5eb0bd11">
+  <link rel="modulepreload" href="forms.js?v=e7c589d2">
+  <link rel="modulepreload" href="rooms.js?v=9d15fe8b">
+  <link rel="modulepreload" href="works.js?v=a7cfcb11">
+  <link rel="modulepreload" href="cat.js?v=c4f10f14">
+  <link rel="modulepreload" href="theater.js?v=252bdb8a">
+  <link rel="modulepreload" href="art.js?v=b95c9fc9">
+  <link rel="modulepreload" href="media.js?v=310fab17">
+  <link rel="modulepreload" href="books.js?v=e255700c">
+  <link rel="modulepreload" href="decor.js?v=7c8756c5">
+  <link rel="modulepreload" href="shaft.js?v=88c186de">
+  <link rel="modulepreload" href="light.js?v=44ffd410">
+  <link rel="modulepreload" href="lid.js?v=df8ff7d3">
+  <link rel="modulepreload" href="travel.js?v=fbc1b062">
+  <link rel="modulepreload" href="japan.js?v=2398c2b5">
+  <link rel="modulepreload" href="letter.js?v=1fb2d290">
+  <link rel="modulepreload" href="rig.js?v=d2932258">
+  <link rel="modulepreload" href="man.js?v=2e9b1e58">
+  <link rel="modulepreload" href="suit.js?v=ac43066c">
+  <link rel="modulepreload" href="prints.js?v=8b136815">
+  <link rel="modulepreload" href="radio.js?v=af4e4387">
+  <link rel="modulepreload" href="covers.js?v=0d2c09d8">
+  <link rel="modulepreload" href="cinema.js?v=4f24af3b">
 </head>
 <body>
   <canvas id="world" aria-label="宇宙を漂う、旅するエンジニアのトランク。開けると、中に三階建ての小さな家（寝室・仕事部屋・シアタールーム）が入っている"></canvas>
@@ -116,7 +146,7 @@
   </aside>
 
   <!-- レコードを載せると出る、Spotify の公式プレーヤー（radio.js） -->
-  <div class="radio" id="radio"><div></div></div>
+  <div class="radio" id="radio"></div>
 
   <div class="lightbox" id="lightbox">
     <img id="lightbox-img" alt="">
@@ -165,7 +195,7 @@
     </div></div></div></div>
   </div>
 
-  <script type="module" src="fonts.js"></script>
-  <script type="module" src="main.js"></script>
+  <script type="module" src="fonts.js?v=486ed069"></script>
+  <script type="module" src="main.js?v=fc20d3de"></script>
 </body>
 </html>

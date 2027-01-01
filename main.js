@@ -77,7 +77,7 @@ function cardHtml(a) {
 
 async function start(step) {
   const lite = innerWidth < 720 || matchMedia('(pointer: coarse)').matches;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
   // 描く細かさ。スマホは画面そのものが細かい（2〜3 倍）ので、上限を高くする。塗る点の総数は、どの画面でも同じくらいに抑える
   const dprFor = () => Math.min(devicePixelRatio || 1, lite ? 2.5 : 1.5, Math.sqrt(2.4e6 / (innerWidth * innerHeight)));
   const DPR_MIN = lite ? 1.6 : 0.9;    // 遅い端末でも、これより粗くはしない
@@ -156,31 +156,37 @@ async function start(step) {
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.26, 0.5, 1.0);
   composer.addPass(bloom);
+  // にじみや光の筋は、色だけに足す。透かしたところ（予告編の映るスクリーン）は、透けたままにする
+  const GLOW = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+  if (bloom.blendMaterial) Object.assign(bloom.blendMaterial, GLOW);
+  scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.blending === THREE.AdditiveBlending) Object.assign(m, GLOW); });
   // 仕上げ：周辺減光とフィルムの粒。色の変換と同じ一回の描画で済ませる
-  const FILM = `{ vec2 fd = vUv - 0.5;
+  const FILM = `{ float hole = (vUv.x > uHole.x && vUv.y > uHole.y && vUv.x < uHole.z && vUv.y < uHole.w) ? clamp(gl_FragColor.a, 0., 1.) : 1.;
+      vec2 fd = vUv - 0.5;
       vec3 gc = clamp(gl_FragColor.rgb, 0., 1.);
       gc = mix(gc, gc * gc * (3. - 2. * gc), 0.22);
       gc = mix(vec3(dot(gc, vec3(.299, .587, .114))), gc, 1.08);
       gl_FragColor.rgb = gc * (1. - dot(fd, fd) * 0.5);
       gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uT) * 43758.5453) - 0.5) * 0.025;
-      gl_FragColor.a = 1.; }`;
+      gl_FragColor = vec4(clamp(gl_FragColor.rgb, 0., 1.) * hole, hole); }`;
   const out = new OutputPass();
-  const film = { uniforms: { uT: { value: 0 } } };
+  const film = { uniforms: { uT: { value: 0 }, uHole: { value: new THREE.Vector4(2, 2, 2, 2) } } };   // uHole：透かしてよい範囲（画面に対する割合）
   {
     const src = out.material.fragmentShader;
     const head = 'uniform sampler2D tDiffuse;';
     const end = src.lastIndexOf('}');
     if (src.includes(head) && end > 0) {
-      out.material.fragmentShader = src.slice(0, end).replace(head, `${head}\nuniform float uT;`) + FILM + '\n}';
+      out.material.fragmentShader = src.slice(0, end).replace(head, `${head}\nuniform float uT;\nuniform vec4 uHole;`) + FILM + '\n}';
       out.material.uniforms.uT = film.uniforms.uT;
+      out.material.uniforms.uHole = film.uniforms.uHole;
       composer.addPass(out);
     } else {
       // 組み込めない版の three.js では、別の一回として足す
       composer.addPass(out);
       const fp = new ShaderPass({
-        uniforms: { tDiffuse: { value: null }, uT: film.uniforms.uT },
+        uniforms: { tDiffuse: { value: null }, uT: film.uniforms.uT, uHole: film.uniforms.uHole },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `uniform sampler2D tDiffuse; uniform float uT; varying vec2 vUv;
+        fragmentShader: `uniform sampler2D tDiffuse; uniform float uT; uniform vec4 uHole; varying vec2 vUv;
           void main(){ gl_FragColor = texture2D(tDiffuse, vUv); ${FILM} }`,
       });
       composer.addPass(fp);
@@ -250,7 +256,7 @@ async function start(step) {
         if (portrait()) goal.tgt.y -= goal.r * tanH() * 0.3;
         else goal.tgt.add(wn.set(Math.cos(goal.th), 0, -Math.sin(goal.th)).multiplyScalar(goal.r * tanH() * camera.aspect * 0.3));
       } else if (portrait() && u.action.type === 'music') goal.tgt.y -= goal.r * tanH() * 0.24;   // 棚と盤が、手前の電球に隠れない高さから見る
-      else if (focused === trunk.cinema.hit) goal.tgt.y += trunk.cinema.lift(goal.r);   // 手前のソファーが、スクリーンの下の縁に重ならない高さから見る
+      else if (portrait() && u.low) { goal.r *= 1.24; goal.tgt.y -= goal.r * tanH() * 0.2; }   // 出てきたリールが、下の再生盤に隠れないように
       return;
     }
     goal.th = orbit.th;
@@ -338,6 +344,7 @@ async function start(step) {
     h = gate(h);
     a = h.userData.action;
     if (h.userData.next && mode === 'object') h = h.userData.next() || h;   // 映っているスクリーン：その正面へ
+    if (a.type === 'film') cinema.allow();   // 押したその場で（iPhone のため。radio.js と同じ）
     if (h.userData.tap && h.userData.tap() !== 'look') {   // 小さなボタン：その場で効く（'look' を返す物は、そのまま寄る）
       audio.sfx('tap');
       return;
@@ -350,6 +357,8 @@ async function start(step) {
       a = h.userData.action;
     } else if (a.type === 'music') {
       trunk.deck.select(a.index);
+      const al = MEDIA.music()[a.index];
+      if (al.spotify && !(radio.on && trunk.deck.want !== a.index)) radio.load(al.spotify);   // 押したその場で呼ぶ（iPhone は、押した瞬間にしか音の許しをくれない）
     }
     if (focused === h) {
       if (h.userData.poke) { h.userData.poke(rawPt); return; }   // 開いた本をもう一度：押した側の頁をめくる
@@ -634,7 +643,10 @@ async function start(step) {
   const covers = createCovers(MEDIA.music(), (i) => { MEDIA.music()[i].blocked = true; trunk.deck.recs[i].draw(); });
   const toPx = (v, o) => { v.applyMatrix4(o.matrixWorld).project(camera); return [(v.x / 2 + 0.5) * W, (0.5 - v.y / 2) * H]; };
   function jackets(there) {
-    if (trunk.isOpen()) covers.load();
+    if (trunk.isOpen()) {
+      covers.load();
+      if (trunk.opened() > 0.98) radio.warm(MEDIA.music().map((al) => al.spotify).filter(Boolean));
+    }
     if (!there) { covers.update(null); return; }
     const { recs, S, R } = trunk.deck;
     const h = S / 2;
@@ -654,24 +666,39 @@ async function start(step) {
       return off < s * 0.02 ? [a[0] - 0.5, a[1] - 0.5, s + 1] : null;
     }), discs);
   }
+  const roll = (f) => { trunk.deck.play = false; cinema.start(f.youtube, f.title); };
+  trunk.cinema.go = () => { const f = trunk.cinema.film(); if (f) roll(f); };
+  const eyeAt = new THREE.Vector3();
+  let whole = false;   // スクリーンが、どこも隠れずに見えている
+  function screenQuad(c) {
+    whole = false;
+    if (trunk.opened() < 0.98) return null;
+    c.screen.parent.worldToLocal(eyeAt.copy(camera.position));
+    const seen = c.clear(eyeAt);
+    if (seen < (cinema.rolling ? 0.45 : 0.55)) return null;   // 半分より隠れたら、止める
+    const [w, h] = c.size;
+    const q = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => toPx(p0.set((x * w) / 2, (y * h) / 2, 0), c.screen));
+    const over = (k, max) => Math.max(0, Math.min(max, Math.max(...q.map((p) => p[k]))) - Math.max(0, Math.min(...q.map((p) => p[k])))) / (Math.max(...q.map((p) => p[k])) - Math.min(...q.map((p) => p[k])));
+    const inside = over(0, W) * over(1, H);
+    whole = seen === 1 && inside > 0.999;
+    return inside * seen > (cinema.rolling ? 0.45 : 0.55) ? q : null;
+  }
   function officials() {
-    // 予告編：スクリーンの正面に落ち着いたら、同じ場所に出す
+    // 予告編：スクリーンの四隅に張り付けて映す。手前の物に隠れたり、画面の外へ出たりしたら、止めて待つ
     const c = trunk.cinema;
-    if (c.cue) {
-      c.cue = false;
-      if (mode === 'object' && !(grab && grab.on) && c.film() && ['film', 'booth', 'posters'].includes(focused.userData.action.type)) lookAt(c.hit);
+    const inFilm = mode === 'object' && ['film', 'booth', 'posters'].includes(focused.userData.action.type);
+    if (inFilm) cinema.prep(c.first());
+    const f = c.film();
+    if (c.cue) { c.cue = false; if (f) roll(f); }
+    if (cinema.on && (!f || f.youtube !== cinema.id || trunk.deck.play)) cinema.stop();
+    c.live = cinema.on;
+    if (cinema.on) {
+      const q = screenQuad(c);
+      cinema.place(q, whole && inFilm && !(grab && grab.on));   // 部屋で見ているときだけ前に出して、プレーヤーをじかに押せるようにする
+      if (q) film.uniforms.uHole.value.set(Math.min(q[0][0], q[3][0]) / W - 0.004, 1 - Math.max(q[2][1], q[3][1]) / H - 0.004, Math.max(q[1][0], q[2][0]) / W + 0.004, 1 - Math.min(q[0][1], q[1][1]) / H + 0.004);
     }
-    const f = mode === 'object' && focused === c.hit ? c.film() : null;
-    const still = Math.abs(cur.r - goal.r) < goal.r * 0.004 && cur.tgt.distanceTo(goal.tgt) < 0.004 && Math.abs(cur.ph - goal.ph) < 0.004 && Math.abs(wrap(goal.th - cur.th)) < 0.004;
-    if (f && (still || cinema.on)) {
-      if (trunk.deck.play) trunk.deck.play = false;
-      const [sw, sh] = c.size;
-      const a = toPx(p0.set(-sw / 2, sh / 2, 0), c.screen);
-      const b = toPx(p0.set(sw / 2, sh / 2, 0), c.screen);
-      const d = toPx(p0.set(sw / 2, -sh / 2, 0), c.screen);
-      const level = Math.abs(b[1] - a[1]) < 0.7 && Math.abs(d[0] - b[0]) < 0.7;   // トランクの揺れがおさまってから映す
-      if (level || cinema.on) cinema.show(f.youtube, `${f.title} 予告編`, a[0], (a[1] + b[1]) / 2, b[0] - a[0], d[1] - b[1]);
-    } else cinema.hide();
+    c.hole(cinema.showing);
+    if (!cinema.showing) film.uniforms.uHole.value.set(2, 2, 2, 2);
 
     // 曲：表紙を選んでいるあいだと、鳴っているあいだ、細い再生盤を下に出す
     const d = trunk.deck;

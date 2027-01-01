@@ -161,6 +161,7 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
   const loadImg = (src, done) => {
     if (!src) return;
     const img = new Image();
+    if (/^https?:/.test(src)) img.crossOrigin = 'anonymous';
     img.onload = () => done(img);
     img.src = src;
   };
@@ -993,7 +994,7 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
       if (i < 3) for (const o of lamps[i]) o.visible = on > 0 && (pw > 0.03 || !!o.userData.fire);
     });
     // ゆっくり浮き沈みする
-    const cin = state.sel && ((state.cinema && state.sel === state.cinema.hit) || state.sel.userData.action.type === 'music');   // 予告編やジャケットを見ているあいだは、傾かずに水平を保つ
+    const cin = state.sel && state.sel.userData.action.type === 'music';   // ジャケットを見ているあいだは、傾かずに水平を保つ
     sway += ((cin ? 0 : 1) - sway) * Math.min(1, dt * 3.5);
     if (cin && sway < 0.002) sway = 0;
     root.position.y = Math.sin(t * 0.7) * 0.04 * sway;

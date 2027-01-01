@@ -64,12 +64,13 @@ export const CONTENT = {
 
   // 好きな映画 1 本 = 一階のシアタールームのポスター 1 枚（6 枚まで）。映写機に掛けると、スクリーンで公式の予告編が流れます。
   // youtube は、配給会社の公式チャンネルにある予告編の番号（アドレスの v= のうしろ）。
+  // still は、公式チャンネルの予告編の見出し画像（壁に掛かる絵）。届かないときは art の絵になります。
   // art は、このサイトのために描いた絵の名前: 'dunes' / 'rain' / 'ring' / 'beam'（prints.js）。colors は地の色と、差し色
   films: [
-    { title: 'オデッセイ', year: '2015', by: 'リドリー・スコット', youtube: 'GLt2yShFGXg', art: 'dunes', colors: ['#5a1f10', '#e0793a'] },
-    { title: 'マトリックス', year: '1999', by: 'ラナ＆リリー・ウォシャウスキー', youtube: 'D4eJx-0g3Do', art: 'rain', colors: ['#07160f', '#4fd07a'] },
-    { title: 'インターステラー', year: '2014', by: 'クリストファー・ノーラン', youtube: 'hCW9ouUHAbM', art: 'ring', colors: ['#0f1c30', '#f0a850'] },
-    { title: 'プロジェクト・ヘイル・メアリー', year: '2026', by: 'フィル・ロード＆クリストファー・ミラー', youtube: 'skrl5yRfnb0', art: 'beam', colors: ['#123848', '#ffb03a'] },
+    { title: 'オデッセイ', year: '2015', by: 'リドリー・スコット', youtube: 'GLt2yShFGXg', still: 'https://i.ytimg.com/vi/GLt2yShFGXg/maxresdefault.jpg', art: 'dunes', colors: ['#5a1f10', '#e0793a'] },
+    { title: 'マトリックス', year: '1999', by: 'ラナ＆リリー・ウォシャウスキー', youtube: 'nUEQNVV3Gfs', still: 'https://i.ytimg.com/vi/nUEQNVV3Gfs/maxresdefault.jpg', art: 'rain', colors: ['#07160f', '#4fd07a'] },
+    { title: 'インターステラー', year: '2014', by: 'クリストファー・ノーラン', youtube: 'hCW9ouUHAbM', still: 'https://i.ytimg.com/vi/0vxOhd4qlnA/maxresdefault.jpg', art: 'ring', colors: ['#0f1c30', '#f0a850'] },
+    { title: 'プロジェクト・ヘイル・メアリー', year: '2026', by: 'フィル・ロード＆クリストファー・ミラー', youtube: 'skrl5yRfnb0', still: 'https://i.ytimg.com/vi/skrl5yRfnb0/maxresdefault.jpg', art: 'beam', colors: ['#123848', '#ffb03a'] },
   ],
 
   // 読んだ技術書 1 冊 = 二階の仕事部屋の本棚の、いちばん上の段の 1 冊（6 冊まで）。押すと引き出して表紙を見せます。
@@ -96,8 +97,6 @@ export const CONTENT = {
   // jacket は公式のジャケット画像（Spotify の oEmbed が返す場所）。paper は遠目の表紙の色。art は画像が届かないときの絵。
   // art: 'tide' / 'petals' / 'swirl' / 'lanes' / 'burst'
   music: [
-    { title: '満ちてゆく', by: '藤井 風', year: '2024', spotify: '5glPFBAuA1C85tBcVWVzvO', art: 'tide', colors: ['#3a2413', '#c99b62'], paper: '#4b3a26',
-      jacket: 'https://image-cdn-fa.spotifycdn.com/image/ab67616d00001e02e14db96c6e4aff1d7549bb5c' },
     { title: 'ガーデン', by: '藤井 風', year: '2022', spotify: '5U4PgFWzfzY7VEg9Ck4ziF', art: 'petals', colors: ['#7a2a1c', '#f5a36b'], paper: '#f3a07a',
       jacket: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02af62b027ee85ae2e2f7c9702' },
     { title: '踊り子', by: 'Vaundy', year: '2021', spotify: '4xk70Qur2QeRmWIzWPC63V', art: 'swirl', colors: ['#1f2b28', '#c8281f'], paper: '#7c2a24',

@@ -346,8 +346,10 @@ function buildRecords(ctx) {
   // ── 壁の桟
   const ly = y + 0.385;
   const lz = zb + 0.02;
-  B.put(M.walnut, boxG(0.43, 0.008, 0.034), lx, ly - 0.004, lz);
-  B.put(M.walnut, boxG(0.43, 0.012, 0.005), lx, ly + 0.002, lz + 0.0155);
+  const gapX = Math.min(0.094, (0.42 - S) / Math.max(1, albums.length - 1));   // 隣と重ねない
+  const lw = (albums.length - 1) * gapX + S + 0.036;
+  B.put(M.walnut, boxG(lw, 0.008, 0.034), lx, ly - 0.004, lz);   // 手前に縁は立てない（表紙の下が隠れる）
+  B.put(M.walnut, boxG(lw, 0.012, 0.005), lx, ly - 0.006, lz + 0.0155);
   for (const e of [-1, 1]) B.put(M.brass, rod(v3(lx + e * 0.15, ly - 0.008, lz + 0.01), v3(lx + e * 0.15, ly - 0.04, zb + 0.004), 0.003, 0.003, 5));
 
   // ── 表紙と盤
@@ -359,7 +361,7 @@ function buildRecords(ctx) {
   const vinylM = mat(0x0b0b0e, { roughness: 0.24, metalness: 0.35 });
   const vinylG = lathe([[0.0016, 0], [R, 0], [R, 0.0011], [0.017, 0.0016], [0.0016, 0.0016]], 44);
   const recs = albums.map((album, i) => {
-    const x = lx + (i - (albums.length - 1) / 2) * Math.min(0.094, (0.42 - S) / Math.max(1, albums.length - 1));   // 隣と重ねない
+    const x = lx + (i - (albums.length - 1) / 2) * gapX;
     const g = new THREE.Group();
     body.add(g);
     const back = add(g, boxG(S, S, 0.0035), M.kraft, 0, S / 2, 0);
