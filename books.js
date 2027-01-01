@@ -100,10 +100,40 @@ function paperBase(g, w, h, left) {
   g.fillStyle = edge;
   g.fillRect(0, 0, w, h);
 }
+// 縦長の画面（スマホ）：本が小さく映るので、扉絵は省き、あらすじを左右の頁に大きな字で流す
+const narrow = () => innerHeight > innerWidth;
+const NL = 9;    // 左の頁に入る行数（上に題名がある）
+const NR = 11;
+function storyBig(g, w, h, bk, right) {
+  const x = w * (right ? 0.15 : 0.11);
+  const mw = w * 0.74;
+  let size = h * 0.06;
+  let lines;
+  for (;;) {
+    g.font = `500 ${size}px ${SERIF}`;
+    lines = wrap(g, bk.story, mw);
+    if (lines.length <= NL + NR || size < h * 0.034) break;
+    size *= 0.96;
+  }
+  g.fillStyle = '#241b12';
+  g.textAlign = 'left';
+  (right ? lines.slice(NL) : lines.slice(0, NL)).forEach((t, n) => g.fillText(t, x, h * (right ? 0.13 : 0.3) + n * h * 0.075));
+}
 // 左の頁：扉絵
 function paintLeft(g, w, h, bk, i) {
   const c = colorsOf(bk, i);
   paperBase(g, w, h, true);
+  if (bk.story && narrow()) {
+    g.fillStyle = '#2a2018';
+    g.textAlign = 'left';
+    fit(g, bk.title, w * 0.74, h * 0.062, SERIF, 700);
+    g.fillText(bk.title, w * 0.11, h * 0.13);
+    g.fillStyle = '#5b4a38';
+    g.font = `500 ${h * 0.036}px ${SERIF}`;
+    g.fillText([bk.by, bk.year].filter(Boolean).join('　'), w * 0.11, h * 0.195, w * 0.74);
+    storyBig(g, w, h, bk, false);
+    return;
+  }
   const fx = w * 0.15;
   const fy = h * 0.14;
   const fw = w * 0.66;
@@ -137,6 +167,7 @@ function paintRight(g, w, h, bk, i) {
   const x = w * 0.2;
   const mw = w * 0.66;
   let y = h * 0.17;
+  if (bk.story && narrow()) { storyBig(g, w, h, bk, true); return; }
   if (bk.story) {
     g.fillStyle = '#2f251b';
     g.font = `500 ${h * 0.034}px ${SERIF}`;
@@ -345,7 +376,7 @@ export function buildBooks(ctx) {
     box.userData.via = read.shelf;   // まず棚へ寄ってから選ぶ
     box.userData.pip = pip;
     box.userData.pipAt = anchor(body, x + (faceOut ? d / 2 : 0), y, z + (faceOut ? 0.01 : 0));
-    box.userData.quiet = true;   // 紹介は紙面に出るので、横長の画面ではカードを出さない
+    box.userData.quiet = true;   // 紹介は開いた中に書いてあるので、カードは出さない
 
     const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(faceOut ? -0.13 : 0, faceOut ? 0 : PI / 2, 0));
     const q1 = new THREE.Quaternion();

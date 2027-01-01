@@ -43,6 +43,8 @@ export function createCinema() {
   let shown = false;    // いちどでも映った、または待ちきれず押してもらうことにした
   let since = 0;
   let L = 0;
+  let pos = 0;
+  let len = 0;
 
   const say = (func, ...args) => { if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), HOST); };
   const paint = () => host.classList.toggle('open', want && run && shown);
@@ -63,13 +65,19 @@ export function createCinema() {
       if (!ready) { ready = true; if (want && run) play(); }
     }
     const s = d.event === 'onStateChange' ? d.info : d.event === 'infoDelivery' && d.info ? d.info.playerState : undefined;
+    if (d.event === 'infoDelivery' && d.info) {
+      if (typeof d.info.currentTime === 'number') pos = d.info.currentTime;
+      if (typeof d.info.duration === 'number') len = d.info.duration;
+    }
+    // 許しをもらうだけの一瞬のはずが、広告などで回りつづけているとき：音は消したまま、止まるまで止める
+    if (!(want && run) && !hush && (s === 1 || s === 3)) say('pauseVideo');
     if (typeof s !== 'number' || s === state) return;
     const was = state;
     state = s;
     if (hush) return;
     if (s === 1) { held = false; shown = true; }
     else if (s === 2 && was === 1 && want && run) held = true;
-    else if (s === 0 && want) c.stop();   // 終わったら、題名の絵に戻る
+    else if (s === 0 && want && len > 0 && pos > len - 3) c.stop();   // 本編が終わったら、題名の絵に戻る（前に流れた広告の終わりでは、戻らない）
     paint();
   });
 
@@ -110,6 +118,7 @@ export function createCinema() {
       f.title = `${title} 予告編`;
       want = true;
       held = shown = run = false;
+      pos = len = 0;
       if (id !== next) { id = next; say('loadVideoById', next); } else say('seekTo', 0, true);
       play();
     },
@@ -137,7 +146,7 @@ export function createCinema() {
       host.style.transform = warp(L, (L * 9) / 16, q);
       host.classList.toggle('front', !!touch);
       if (!run) { if (held) { run = true; } else play(); paint(); }
-      if (!shown && performance.now() - since > 3500) { shown = true; paint(); }   // 自動で流せなかった：再生ボタンを押してもらう
+      if (!shown && performance.now() - since > 700) { shown = true; paint(); }   // 広告が先に流れるときも、自動で流せないときも、待たずにプレーヤーを見せる
     },
   };
   addEventListener('resize', () => { L = 0; });

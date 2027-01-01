@@ -278,7 +278,7 @@ export function buildTheater(ctx) {
   const PWd = Math.min(0.084, (KW - (cols - 1) * 0.012) / cols);
   const PHt = PWd * 1.5;
   const colX = (i) => KX + ((i % cols) - (cols - 1) / 2) * (PWd + 0.012);
-  const rowY = (i) => y + 0.572 - PHt / 2 - Math.floor(i / cols) * (PHt + 0.0125);
+  const rowY = (i) => y + 0.517 - PHt / 2 - Math.floor(i / cols) * (PHt + 0.0125);
   const SLOT = films.map((_, i) => v3(KX + (i - (n - 1) / 2) * slotW, y + 0.081, kz + 0.008));
   const REST = films.map((_, i) => v3(colX(i), KTOP + 0.0045 + RR, kz + 0.02));
   {
@@ -299,10 +299,10 @@ export function buildTheater(ctx) {
     for (const s of [-1, 1]) B.put(M.brass, ballG(0.004, 8), KX + s * (KW / 2 - 0.014), KTOP + 0.006, kz + 0.02);
   }
   // ポスターの壁：部屋の眺めから、もう一段寄ったところ。棚の上に出てくるリールまで入る
-  const near = anchor(body, KX, y + 0.352, zb + 0.03, 0, 0);
+  const near = anchor(body, KX, y + 0.318, zb + 0.03, 0, 0);
   const wall = add(body, flatG(KW + 0.03, 0.58, 0.002), M.dark, KX, y + 0.31, zb + 0.004);
   wall.visible = false;
-  const close = (m) => { m.userData.fit = [0.24, 0.49]; m.userData.low = true; m.userData.nocard = true; return m; };
+  const close = (m) => { m.userData.fit = [0.24, 0.43]; m.userData.low = true; m.userData.nocard = true; return m; };
   close(hit(wall, 'posters', 0, near, 1));
   const posters = films.map((film, i) => {
     const pb = board(500, 750);
@@ -338,7 +338,7 @@ export function buildTheater(ctx) {
     draw();
     redraws.push(draw);
     const m = sheet(cb.t, W0, H0, { roughness: 0.8 });
-    m.position.set(KX, rowY(n - 1) - PHt / 2 - 0.029, zb + 0.0075);
+    m.position.set(KX, rowY(n - 1) - PHt / 2 - 0.025, zb + 0.0075);
     body.add(m);
     B.put(M.brass, frameG(W0 + 0.004, H0 + 0.004, 0.003, 0.004, 0.0008), KX, m.position.y, zb + 0.006);
     loadImg('tmdb.svg', (im) => { logo = im; draw(); });

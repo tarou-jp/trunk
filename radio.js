@@ -2,7 +2,8 @@
 // 音源は配らず、プレーヤーの見た目にも手を加えない。針の上げ下げと、再生・停止がつながる。
 //
 // 曲ごとに分けているのは iPhone のため：音は「押した」瞬間にしか出しはじめられず、盤を引きずって離しても、押したことにならない。
-// そこで、表紙を押した瞬間にその曲へ一度だけ再生の許しをもらい（すぐ止めるので聞こえない）、盤が載ったときに鳴らす。
+// そこで、表紙を押した瞬間にその曲へ一度だけ再生の許しをもらい、盤が載ったときに鳴らす。
+// 許しをもらう再生は、曲のいちばん終わりで行う（開始位置を曲より後ろにしておくと、終わりに立ったまま進まない）。だから、押しても音は決して出ない。
 // 許しは読み込み直すと消えるので、ひとつのプレーヤーで曲を入れ替えるのではだめ。
 
 const UA = navigator.userAgent;
@@ -35,14 +36,14 @@ export function createRadio(host) {
   // 一曲ぶんのプレーヤーを作る。ready になったら（または時間切れで）終わる
   const make = (id) => {
     if (tracks.has(id)) return tracks.get(id).made;
-    const k = { id, ctl: null, ready: false, playing: false, busy: false, fresh: true, dur: 0, seekTo: -1, free: false, box: document.createElement('div') };
+    const k = { id, ctl: null, ready: false, playing: false, busy: false, fresh: true, dur: 0, seekTo: -1, free: false, kick: 0, box: document.createElement('div') };
     const slot = document.createElement('div');
     k.box.append(slot);
     host.append(k.box);
     tracks.set(id, k);
     k.made = boot().then((a) => new Promise((done) => {
       setTimeout(() => { if (![...tracks.values()].some((q) => q.ready)) fail(); done(); }, 12000);   // 再生盤が遮られている
-      a.createController(slot, { uri: `spotify:track:${id}`, width: '100%', height: 80 }, (c) => {
+      a.createController(slot, { uri: `spotify:track:${id}`, width: '100%', height: 80, ...(SHY ? { startAt: 36000 } : {}) }, (c) => {
         k.ctl = c;
         c.addListener('ready', () => {
           k.ready = true;
@@ -53,9 +54,14 @@ export function createRadio(host) {
         c.addListener('playback_update', (e) => {
           const d = e.data;
           if (d.duration) k.dur = d.duration;
+          const over = SHY && d.duration > 0 && d.position >= d.duration - 60;   // 曲の終わりに立っている（鳴ってはいない）
           k.busy = !d.isPaused;
           if (!(want && k === now) && !r.set(k.id)) { if (!d.isPaused) c.pause(); return; }   // 盤を載せる前に鳴りだしたら、どれだけ遅れて来ても止める
-          if (!d.isPaused && !d.isBuffering) {
+          if (over) {
+            const t = performance.now();
+            if (k.playing) { k.playing = false; k.fresh = true; k.kick = t + 2000; if (k === now && r.onpause) r.onpause(); }   // 鳴り終わった
+            else if (!d.isPaused && t > k.kick) { k.kick = t + 2000; c.resume(); c.seek(1); }   // 再生盤のボタンで押された：頭から鳴らす
+          } else if (!d.isPaused && !d.isBuffering) {
             k.fresh = false;
             if (!k.playing && performance.now() > calm) {
               for (const q of tracks.values()) if (q !== k && q.playing) { q.playing = false; q.ctl.pause(); }
@@ -85,9 +91,13 @@ export function createRadio(host) {
   }
   function go() {
     const k = now;
-    if (k.seekTo >= 0 && k.dur) k.ctl.seek(Math.round((k.seekTo * k.dur) / 1000));
+    let at = k.seekTo >= 0 && k.dur ? Math.round((k.seekTo * k.dur) / 1000) : -1;   // 秒。0 秒は受けつけてもらえないので、頭は 1 秒
+    if (SHY && k.fresh) at = Math.max(1, at);
     k.seekTo = -1;
-    if (k.fresh) k.ctl.play(); else k.ctl.resume();
+    k.kick = performance.now() + 2000;
+    // 終わりに立っている曲は、再開と頭出しを続けて送ると、そこから鳴りだす
+    if (k.fresh && !k.free) k.ctl.play(); else k.ctl.resume();
+    if (at >= 0) k.ctl.seek(Math.max(1, at));
     // ブラウザに断られて鳴らなかったら、針を戻す。再生盤を押せば、そこから鳴る
     clearTimeout(late);
     late = setTimeout(() => { if (want && now === k && !k.playing && !k.busy && r.onpause) r.onpause(); }, 5000);

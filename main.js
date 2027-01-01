@@ -274,8 +274,8 @@ async function start(step) {
     cardBody.innerHTML = cardHtml(a);
     card.scrollTop = 0;
     card.classList.add('open');
-    // 紹介が物そのものに出るもの（開いた本）は、横長の画面ではカードを出さない。読み上げ用に中身は残す
-    card.classList.toggle('quiet', !!quiet && !portrait());
+    // 紹介が物そのものに出るもの（本は、開いた中に書いてある）は、カードを出さない。読み上げ用に中身は残す
+    card.classList.toggle('quiet', !!quiet);
     cardOpen = !card.classList.contains('quiet');
     syncPlay();
   }
