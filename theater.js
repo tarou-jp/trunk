@@ -152,11 +152,11 @@ export function buildTheater(ctx) {
     // 束ねた幕（左右）：上は幅いっぱい、紐のところで外へ絞られ、下はまっすぐ落ちる
     const tieY = y + 0.012 + 0.57 * 0.4;
     for (const s of [-1, 1]) {
-      const xo = x0 + s * (SW / 2 + 0.125);
-      B.put(velvet, drapeG(0.122, 0.57, -s, { pleats: 5, amp: 0.0085, tie: 0.4, waist: 0.5, foot: 0.64 }), xo, y + 0.012, zb + 0.03);
+      const xo = x0 + s * (SW / 2 + 0.125);   // 幕は、いちばん開いた上のほうでも、スクリーンにかからない
+      B.put(velvet, drapeG(0.105, 0.57, -s, { pleats: 5, amp: 0.0085, tie: 0.4, waist: 0.5, foot: 0.64 }), xo, y + 0.012, zb + 0.03);
       // 留め紐と房、壁の金具
-      B.put(CL.mustard, tube([v3(xo + s * 0.002, tieY + 0.014, zb + 0.012), v3(xo - s * 0.012, tieY + 0.006, zb + 0.044), v3(xo - s * 0.04, tieY - 0.004, zb + 0.047), v3(xo - s * 0.066, tieY + 0.002, zb + 0.034), v3(xo - s * 0.07, tieY + 0.006, zb + 0.018)], 0.0038, { radial: 6, steps: 14 }));
-      B.put(CL.mustard, lathe([[0, 0], [0.0075, 0.002], [0.0055, 0.03], [0.0068, 0.036], [0.003, 0.044], [0, 0.044]], 8), xo - s * 0.03, tieY - 0.048, zb + 0.05);
+      B.put(CL.mustard, tube([v3(xo + s * 0.002, tieY + 0.014, zb + 0.012), v3(xo - s * 0.01, tieY + 0.006, zb + 0.044), v3(xo - s * 0.034, tieY - 0.004, zb + 0.047), v3(xo - s * 0.057, tieY + 0.002, zb + 0.034), v3(xo - s * 0.06, tieY + 0.006, zb + 0.018)], 0.0038, { radial: 6, steps: 14 }));
+      B.put(CL.mustard, lathe([[0, 0], [0.0075, 0.002], [0.0055, 0.03], [0.0068, 0.036], [0.003, 0.044], [0, 0.044]], 8), xo - s * 0.026, tieY - 0.048, zb + 0.05);
       B.put(M.brass, lathe([[0, 0], [0.009, 0], [0.01, 0.003], [0.004, 0.006], [0.004, 0.012], [0.007, 0.016], [0, 0.018]], 10), xo + s * 0.004, tieY + 0.014, zb + 0.004, [PI / 2, 0, 0]);
     }
     // 上の飾り幕：半円が並び、縁に金の紐。その上に真鍮の竿
@@ -537,9 +537,11 @@ export function buildTheater(ctx) {
   cine.visible = false;
   hit(cine, 'booth', 2, front, 1);
   Object.assign(cine.userData, { nocard: true, via: screen, pass: true });
-  Object.defineProperty(cine.userData, 'fit', { get: () => [SW * (innerWidth < 720 ? 1 : 1.08), SHh * 1.3] });   // 狭い画面では、幅いっぱい
+  Object.defineProperty(cine.userData, 'fit', { get: () => [(SW * innerWidth) / Math.max(Math.min(356, innerWidth), innerWidth * (innerWidth < 720 ? 0.87 : 0.84)), SHh * 1.3] });   // 枠と幕が両脇に見えるところまで引く。映像は幅 356px（YouTube の決まりの下限）を切らない
   const showing = () => (seated >= 0 && leader <= 0 && !reels[seated].rew && state.power !== false && films[seated].youtube ? films[seated] : null);
-  state.cinema = { hit: cine, screen, film: showing, size: [SW, SHh], cue: false };
+  // 距離 r から見るとき、ソファーの背がスクリーンの下の縁にかからないために、目をどれだけ上げるか
+  const lift = (r) => { const k = r / Math.max(0.05, r - 0.605); return Math.max(0, (SHh / 2 + 0.01 - 0.1 * k) / (k - 1) + 0.04); };
+  state.cinema = { hit: cine, screen, film: showing, size: [SW, SHh], cue: false, lift };
   // 部屋に寄っているとき、映っているスクリーンを押すと、その正面へ
   screen.userData.next = () => (inRoom() && showing() ? cine : null);
   let handed = false;   // 手で掛け替えた一本（はじめから掛かっている一本は、勝手に流さない）

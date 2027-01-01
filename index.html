@@ -19,18 +19,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <style>
-    /* 読み込み中の画面。3D の部品が届く前に出すので、ここに直接書く。
-       --p（0〜1）が進み具合。動きは transform と opacity だけなので、組み立てで忙しいあいだも止まらない */
+    /* 読み込み中の画面。3D の部品が届く前に出すので、ここに直接書く。 動きは transform と opacity だけなので、組み立てで忙しいあいだも止まらない */
     html, body { margin: 0; background: #05060f; }
-    .boot { --p: 0; position: fixed; inset: 0; z-index: 10; overflow: hidden; transition: visibility 0s 1.25s; }
+    .boot { position: fixed; inset: 0; z-index: 10; overflow: hidden; transition: visibility 0s 1.25s; }
     .boot div, .boot i { position: absolute; }
     .boot .space { inset: 0; background: radial-gradient(ellipse at 78% 12%, #17305e 0, #0b1530 38%, #05060f 74%); transition: opacity 0.55s ease 0.7s; }
     /* 進む向き（右上）に合わせて傾けた中を、星が後ろへ流れる */
     .boot .air { left: 50%; top: 50%; width: 0; height: 0; transform: rotate(32deg); }
     .boot .air i { width: 2px; margin-left: -1px; border-radius: 2px; background: linear-gradient(to top, rgba(190, 214, 255, 0), rgba(214, 230, 255, 0.95)); animation: pass linear infinite; }
     @keyframes pass { from { transform: translateY(-85vmax); } to { transform: translateY(85vmax); } }
-    /* トランク。進み具合に合わせて、左下から真ん中へ追いついてくる */
-    .boot .go { left: 50%; top: 50%; width: 0; height: 0; transition: transform 1s cubic-bezier(0.3, 0.6, 0.4, 1); will-change: transform; transform: translate(calc((var(--p) - 1) * 24vw), calc((1 - var(--p)) * 20vh)) scale(calc(0.62 + var(--p) * 0.38)); }
+    /* トランク。左下から真ん中へ、だんだんゆっくり追いついてくる。途中で行き先を変えると、iPhone では前の場所へ跳び戻るので、一続きの動きにして触らない。
+       飛び去るのは外側（.leave）の役目 */
+    .boot .go, .boot .leave { left: 50%; top: 50%; width: 0; height: 0; will-change: transform; }
+    .boot .go { left: 0; top: 0; animation: come 11s cubic-bezier(0.12, 0.62, 0.22, 1) both; }
+    .boot .leave { transition: transform 0.85s cubic-bezier(0.6, -0.12, 0.8, 0.5); }
+    @keyframes come { from { transform: translate(-24vw, 20vh) scale(0.62); } to { transform: translate(0, 0) scale(1); } }
     .boot .tilt { width: 0; height: 0; transform: rotate(20deg); }
     .boot .sway { left: -120px; top: -150px; width: 240px; height: 300px; transform-origin: 50% 60%; animation: sway 1.7s ease-in-out infinite alternate; }
     .boot .sway svg { position: absolute; left: 0; top: 0; width: 240px; height: 300px; overflow: visible; }
@@ -44,9 +47,9 @@
     .boot.gone { visibility: hidden; pointer-events: none; }
     .boot.gone .space { opacity: 0; }
     .boot.gone .air { opacity: 0; transition: opacity 0.45s ease 0.6s; }
-    .boot.gone .go { transform: translate(75vw, -105vh) scale(0.5); transition: transform 0.85s cubic-bezier(0.6, -0.12, 0.8, 0.5); }
+    .boot.gone .leave { transform: translate(75vw, -105vh) scale(0.5); }
     @media (max-width: 720px) { .boot .tilt { transform: rotate(20deg) scale(0.8); } }
-    @media (prefers-reduced-motion: reduce) { .boot .air i, .boot .sway, .boot .jet, .boot .puff { animation: none; } .boot .air i, .boot .puff { display: none; } .boot.gone .go { opacity: 0; transform: none; transition: opacity 0.4s; } }
+    @media (prefers-reduced-motion: reduce) { .boot .air i, .boot .sway, .boot .jet, .boot .puff, .boot .go { animation: none; } .boot .air i, .boot .puff { display: none; } .boot.gone .leave { opacity: 0; transform: none; transition: opacity 0.4s; } }
   </style>
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
@@ -100,6 +103,7 @@
   <link rel="modulepreload" href="suit.js">
   <link rel="modulepreload" href="prints.js">
   <link rel="modulepreload" href="radio.js">
+  <link rel="modulepreload" href="covers.js">
   <link rel="modulepreload" href="cinema.js">
 </head>
 <body>
@@ -125,7 +129,7 @@
   <div class="boot" id="boot" role="img" aria-label="読み込み中">
     <div class="space"></div>
     <div class="air"><i style="left:-62.1vmax;height:76px;opacity:0.64;animation-duration:1.22s;animation-delay:-0.81s"></i><i style="left:-8.9vmax;height:12px;opacity:0.26;animation-duration:2.28s;animation-delay:-0.86s"></i><i style="left:46.2vmax;height:110px;opacity:0.74;animation-duration:0.96s;animation-delay:-0.66s"></i><i style="left:-26.9vmax;height:58px;opacity:0.58;animation-duration:1.38s;animation-delay:-0.91s"></i><i style="left:25.9vmax;height:41px;opacity:0.51;animation-duration:1.57s;animation-delay:-0.26s"></i><i style="left:-45.5vmax;height:12px;opacity:0.29;animation-duration:2.20s;animation-delay:-1.80s"></i><i style="left:5.7vmax;height:82px;opacity:0.66;animation-duration:1.17s;animation-delay:-0.39s"></i><i style="left:61.6vmax;height:118px;opacity:0.76;animation-duration:0.91s;animation-delay:-0.02s"></i><i style="left:-14.2vmax;height:137px;opacity:0.80;animation-duration:0.79s;animation-delay:-0.40s"></i><i style="left:40.5vmax;height:158px;opacity:0.84;animation-duration:0.67s;animation-delay:-0.64s"></i><i style="left:-33.8vmax;height:38px;opacity:0.50;animation-duration:1.60s;animation-delay:-0.22s"></i><i style="left:21.6vmax;height:69px;opacity:0.62;animation-duration:1.27s;animation-delay:-0.21s"></i><i style="left:-51.3vmax;height:12px;opacity:0.28;animation-duration:2.22s;animation-delay:-0.38s"></i><i style="left:3.7vmax;height:36px;opacity:0.49;animation-duration:1.64s;animation-delay:-0.69s"></i><i style="left:57.4vmax;height:46px;opacity:0.54;animation-duration:1.51s;animation-delay:-0.58s"></i><i style="left:-19.2vmax;height:91px;opacity:0.69;animation-duration:1.10s;animation-delay:-1.07s"></i><i style="left:39.1vmax;height:78px;opacity:0.65;animation-duration:1.21s;animation-delay:-0.43s"></i><i style="left:-37.7vmax;height:83px;opacity:0.66;animation-duration:1.16s;animation-delay:-0.78s"></i><i style="left:15.8vmax;height:20px;opacity:0.39;animation-duration:1.91s;animation-delay:-0.69s"></i><i style="left:-57.0vmax;height:110px;opacity:0.74;animation-duration:0.96s;animation-delay:-0.48s"></i><i style="left:-4.4vmax;height:113px;opacity:0.74;animation-duration:0.94s;animation-delay:-0.41s"></i><i style="left:52.2vmax;height:19px;opacity:0.38;animation-duration:1.93s;animation-delay:-0.83s"></i><i style="left:-22.8vmax;height:101px;opacity:0.71;animation-duration:1.03s;animation-delay:-0.11s"></i><i style="left:32.4vmax;height:16px;opacity:0.36;animation-duration:2.01s;animation-delay:-1.40s"></i><i style="left:-44.0vmax;height:23px;opacity:0.42;animation-duration:1.84s;animation-delay:-0.63s"></i><i style="left:12.9vmax;height:12px;opacity:0.28;animation-duration:2.21s;animation-delay:-1.02s"></i></div>
-    <div class="go"><div class="tilt"><div class="sway">
+    <div class="leave"><div class="go"><div class="tilt"><div class="sway">
         <div class="puff" style="left:112px;top:270px;animation-delay:-0.00s"></div><div class="puff" style="left:112px;top:270px;animation-delay:-0.28s"></div><div class="puff" style="left:112px;top:270px;animation-delay:-0.55s"></div><div class="puff" style="left:112px;top:270px;animation-delay:-0.83s"></div><div class="puff" style="left:24px;top:112px;animation-delay:-0.13s"></div><div class="puff" style="left:24px;top:112px;animation-delay:-0.41s"></div><div class="puff" style="left:24px;top:112px;animation-delay:-0.68s"></div><div class="puff" style="left:24px;top:112px;animation-delay:-0.96s"></div><div class="puff" style="left:214px;top:100px;animation-delay:-0.20s"></div><div class="puff" style="left:214px;top:100px;animation-delay:-0.48s"></div><div class="puff" style="left:214px;top:100px;animation-delay:-0.75s"></div><div class="puff" style="left:214px;top:100px;animation-delay:-1.03s"></div>
         <div class="jet" style="left:24px;top:108px"></div><div class="jet" style="left:214px;top:96px"></div><div class="jet big" style="left:112px;top:275px"></div>
         <svg viewBox="0 0 240 300">
@@ -158,7 +162,7 @@
           <circle cx="102" cy="120" r="11" fill="#eee5d0"/><circle cx="102" cy="120" r="9" fill="#c8402f"/><path d="M95 122l14-5-5 9-2-4z" fill="#fff"/>
           <circle cx="96" cy="196" r="13" fill="#eee5d0"/><circle cx="96" cy="196" r="11" fill="#1c2a4e"/><path d="M96 187.500l2.600 5.600 6.100.7-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6-4.500-4.200 6.100-.7z" fill="#e9b64a"/>
         </svg>
-    </div></div></div>
+    </div></div></div></div>
   </div>
 
   <script type="module" src="fonts.js"></script>

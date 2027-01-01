@@ -752,7 +752,7 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
       for (const dy of [0.075, -0.085]) D.put(M.leatherD, plate(0.09, 0.022, 0.006, 0.005, 0.002), x, 1.25 + dy, DD + 0.02);
       for (let k = 0; k < 4; k++) D.put(M.dark, new THREE.CircleGeometry(0.0045, 10), x, 1.14 - k * 0.032, DD + 0.0175);
     }
-    const ini = content.owner.name.split(/\s+/).filter(Boolean).map((s) => s[0].toUpperCase()).slice(0, 3).join('.');
+    const ini = content.owner.initials.join('.');
     const b = board(512, 256);
     const draw = () => b.draw((g) => {
       g.fillStyle = '#f0c868';
@@ -993,7 +993,7 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
       if (i < 3) for (const o of lamps[i]) o.visible = on > 0 && (pw > 0.03 || !!o.userData.fire);
     });
     // ゆっくり浮き沈みする
-    const cin = state.cinema && state.sel === state.cinema.hit;   // 予告編を見ているあいだは、傾かずに水平を保つ
+    const cin = state.sel && ((state.cinema && state.sel === state.cinema.hit) || state.sel.userData.action.type === 'music');   // 予告編やジャケットを見ているあいだは、傾かずに水平を保つ
     sway += ((cin ? 0 : 1) - sway) * Math.min(1, dt * 3.5);
     if (cin && sway < 0.002) sway = 0;
     root.position.y = Math.sin(t * 0.7) * 0.04 * sway;

@@ -14,6 +14,7 @@ import { buildSky, MOON } from './sky.js';
 import { buildTrunk } from './trunk.js';
 import { albumOf } from './chest.js';
 import { createRadio } from './radio.js';
+import { createCovers } from './covers.js';
 import { createCinema } from './cinema.js';
 
 const $ = (id) => document.getElementById(id);
@@ -248,7 +249,8 @@ async function start(step) {
         // カードに隠れないよう、物を画面の左（縦長なら上）へ寄せる
         if (portrait()) goal.tgt.y -= goal.r * tanH() * 0.3;
         else goal.tgt.add(wn.set(Math.cos(goal.th), 0, -Math.sin(goal.th)).multiplyScalar(goal.r * tanH() * camera.aspect * 0.3));
-      }
+      } else if (portrait() && u.action.type === 'music') goal.tgt.y -= goal.r * tanH() * 0.24;   // 棚と盤が、手前の電球に隠れない高さから見る
+      else if (focused === trunk.cinema.hit) goal.tgt.y += trunk.cinema.lift(goal.r);   // 手前のソファーが、スクリーンの下の縁に重ならない高さから見る
       return;
     }
     goal.th = orbit.th;
@@ -262,6 +264,7 @@ async function start(step) {
 
 
   function openCard(a, quiet) {
+    if (a.type === 'music' && MEDIA.music()[a.index].spotify && !radio.failed) { closeCard(); return; }   // 公式の再生盤に、題名も入っている
     cardBody.innerHTML = cardHtml(a);
     card.scrollTop = 0;
     card.classList.add('open');
@@ -621,11 +624,36 @@ async function start(step) {
       if (a && a.type === 'music' && a.index !== d.want) d.put(a.index);
       else if (d.want >= 0) d.play = true;
     };
+    radio.onfail = () => { if (focused && focused.userData.action.type === 'music') openCard(focused.userData.action); };
     radio.onpause = () => { trunk.deck.play = false; };
   }
   const p0 = new THREE.Vector3();
   const p1 = new THREE.Vector3();
   const setClass = (el, name, v) => { if (el.classList.contains(name) !== v) el.classList.toggle(name, v); };
+  // 本物のジャケット：棚を正面から見ているあいだ、表紙の上にぴったり置く
+  const covers = createCovers(MEDIA.music(), (i) => { MEDIA.music()[i].blocked = true; trunk.deck.recs[i].draw(); });
+  const toPx = (v, o) => { v.applyMatrix4(o.matrixWorld).project(camera); return [(v.x / 2 + 0.5) * W, (0.5 - v.y / 2) * H]; };
+  function jackets(there) {
+    if (trunk.isOpen()) covers.load();
+    if (!there) { covers.update(null); return; }
+    const { recs, S, R } = trunk.deck;
+    const h = S / 2;
+    const discs = recs.filter((r) => r.st === 'held' || (r.p > 0.26 && r.p < 1)).map((r) => {
+      const c = toPx(p0.set(0, 0, 0), r.pose);
+      const x = toPx(p0.set(R, 0, 0), r.pose);
+      const z = toPx(p0.set(0, 0, R), r.pose);
+      return [c[0], c[1], Math.hypot(x[0] - c[0], x[1] - c[1]), Math.max(1, Math.hypot(z[0] - c[0], z[1] - c[1]))];
+    });
+    covers.update(recs.map((r) => {
+      const a = toPx(p0.set(-h, h, 0), r.face);
+      const b = toPx(p0.set(h, h, 0), r.face);
+      const c = toPx(p0.set(-h, -h, 0), r.face);
+      const e = toPx(p0.set(h, -h, 0), r.face);
+      const s = b[0] - a[0];
+      const off = Math.max(Math.abs(b[1] - a[1]), Math.abs(c[0] - a[0]), Math.abs(e[0] - b[0]), Math.abs(c[1] - a[1] - s));
+      return off < s * 0.02 ? [a[0] - 0.5, a[1] - 0.5, s + 1] : null;
+    }), discs);
+  }
   function officials() {
     // 予告編：スクリーンの正面に落ち着いたら、同じ場所に出す
     const c = trunk.cinema;
@@ -638,25 +666,22 @@ async function start(step) {
     if (f && (still || cinema.on)) {
       if (trunk.deck.play) trunk.deck.play = false;
       const [sw, sh] = c.size;
-      p0.set(-sw / 2, sh / 2, 0).applyMatrix4(c.screen.matrixWorld).project(camera);
-      p1.set(sw / 2, -sh / 2, 0).applyMatrix4(c.screen.matrixWorld).project(camera);
-      if (still) {
-        const w = Math.max(356, ((p1.x - p0.x) / 2) * W);
-        const h = (w * sh) / sw;
-        cinema.show(f.youtube, `${f.title} 予告編`, ((p0.x + p1.x) / 4 + 0.5) * W - w / 2, (0.5 - (p0.y + p1.y) / 4) * H - h / 2, w, h);
-      }
+      const a = toPx(p0.set(-sw / 2, sh / 2, 0), c.screen);
+      const b = toPx(p0.set(sw / 2, sh / 2, 0), c.screen);
+      const d = toPx(p0.set(sw / 2, -sh / 2, 0), c.screen);
+      const level = Math.abs(b[1] - a[1]) < 0.7 && Math.abs(d[0] - b[0]) < 0.7;   // トランクの揺れがおさまってから映す
+      if (level || cinema.on) cinema.show(f.youtube, `${f.title} 予告編`, a[0], (a[1] + b[1]) / 2, b[0] - a[0], d[1] - b[1]);
     } else cinema.hide();
 
-    // 曲：表紙を選んでいるあいだは、本物のジャケットを大きく。離れても、鳴っているあいだは小さく残す
+    // 曲：表紙を選んでいるあいだと、鳴っているあいだ、細い再生盤を下に出す
     const d = trunk.deck;
     const a = focused ? focused.userData.action : null;
     const dock = !!a && a.type === 'music';
     const al = MEDIA.music()[dock ? a.index : d.want];
     const show = !!al && !!al.spotify && !radio.failed && !cinema.on && (dock || (d.play && trunk.powered()));
     setClass(radioEl, 'open', show && radio.ready);
-    setClass(radioEl, 'side', !dock);
-    setClass(radioEl, 'up', cardOpen && !dock);
-    setClass(document.body, 'tuned', show && dock);
+    setClass(radioEl, 'up', cardOpen);
+    jackets(dock);
     audio.duck(radio.on || cinema.on);
   }
 
@@ -822,13 +847,11 @@ async function start(step) {
 }
 
 // 読み込み中の画面：トランクが宇宙を飛んでくる。用意ができたら、右上へ飛び去る（形は index.html）。
-// 進む先を先に渡しておけば、組み立てで手がふさがっていても、画面の側だけで動き続ける
-const STEPS = { fonts: 0.3, sky: 0.36, trunk: 0.42, rooms: 0.5, theater: 0.6, media: 0.66, decor: 0.72, shaft: 0.75, lights: 0.78, lid: 0.8, rig: 0.86, man: 0.9, compile: 0.95, first: 1 };
+// 動きは画面の側だけで続くので、ここからは進み具合を渡さない（途中で触ると、iPhone で後ろへ跳び戻る）
 const marks = [];
 const breath = () => new Promise((r) => { const id = setTimeout(r, 40); requestAnimationFrame(() => setTimeout(() => { clearTimeout(id); r(); })); });
 async function step(name) {
   marks.push([name, Math.round(performance.now())]);
-  boot.style.setProperty('--p', STEPS[name] ?? 1);
   await breath();
 }
 

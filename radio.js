@@ -16,6 +16,7 @@ export function createRadio(host) {
   // ready = 選んだ曲のジャケットが出せる
   const r = { failed: false, on: false, onplay: null, onpause: null, get ready() { return ready; } };
 
+  const fail = () => { r.failed = true; if (r.onfail) r.onfail(); };
   const boot = () => {
     api = api || new Promise((ok, ng) => {
       window.onSpotifyIframeApiReady = ok;
@@ -40,12 +41,12 @@ export function createRadio(host) {
     id = next;
     if (ctl) { put(); return; }
     let a;
-    try { a = await boot(); } catch (err) { r.failed = true; return; }
+    try { a = await boot(); } catch (err) { fail(); return; }
     if (ctl || r.making) return;
     r.making = true;
-    setTimeout(() => { if (!r.seen) r.failed = true; }, 12000);   // 再生盤が遮られている
+    setTimeout(() => { if (!r.seen) fail(); }, 12000);   // 再生盤が遮られている
     const first = id;
-    a.createController(slot, { uri: `spotify:track:${first}`, width: '100%', height: 152 }, (c) => {
+    a.createController(slot, { uri: `spotify:track:${first}`, width: '100%', height: 80 }, (c) => {
       ctl = c;
       c.addListener('ready', () => { ready = r.seen = true; r.failed = false; if (want) go(); });
       c.addListener('playback_update', (e) => {

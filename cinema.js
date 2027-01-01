@@ -7,16 +7,19 @@ export function createCinema() {
   document.body.append(host);
   let id = '';
   let key = '';
+  let base = 0;
+  let ratio = 0;
   return {
     get on() { return !!id; },
-    // x, y, w, h：スクリーンの、画面の上での場所
+    // x, y, w, h：スクリーンの、画面の上での場所。毎コマ呼ばれ、端数まで合わせてスクリーンから離れない
     show(next, title, x, y, w, h) {
-      const k = [x, y, w, h].map(Math.round).join();
-      if (k !== key) {
-        key = k;
-        const [a, b, c, d] = k.split(',');
-        Object.assign(host.style, { left: `${a}px`, top: `${b}px`, width: `${c}px`, height: `${d}px` });
+      if (id !== next || Math.abs(w - base) > base * 0.03) {   // 大きさは、出すときと、窓の大きさが変わったときだけ決め直す
+        base = Math.round(w);
+        ratio = h / w;
+        Object.assign(host.style, { width: `${base}px`, height: `${base * ratio}px` });
       }
+      const k = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${(w / base).toFixed(5)})`;
+      if (k !== key) { key = k; host.style.transform = k; }
       if (id === next) return;
       id = next;
       const f = document.createElement('iframe');

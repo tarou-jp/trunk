@@ -4,10 +4,11 @@
 
 export const CONTENT = {
   // 名前。
-  // name の頭文字はふたの表の金文字と、宇宙服の胸の記章に入り、名前は荷札に手書きされます。
+  // name は荷札・手紙・ページの題名に、initials はふたの表の金文字と、宇宙服の胸の記章に入ります。
   owner: {
     kana: '',   // 書くと、荷札で名前の上に大きく出ます
     name: 'tarou jp',
+    initials: ['H', 'I'],
     // skills 1 つ = ふたの裏の革細工の道具 1 本（8 つまで）。名前が布の札になります
     skills: ['TypeScript', 'React', 'Node.js', 'Go', 'AWS', 'Three.js'],
   },
@@ -92,13 +93,19 @@ export const CONTENT = {
 
   // 好きな音楽 1 曲 = 三階の寝室の桟に立てかけたレコード 1 枚（5 枚まで）。プレーヤーに載せると、Spotify の公式プレーヤーで鳴ります（映像なし）。
   // spotify は曲の番号（open.spotify.com/track/ のうしろ）。
+  // jacket は公式のジャケット画像（Spotify の oEmbed が返す場所）。paper は遠目の表紙の色。art は画像が届かないときの絵。
   // art: 'tide' / 'petals' / 'swirl' / 'lanes' / 'burst'
   music: [
-    { title: '満ちてゆく', by: '藤井 風', year: '2024', spotify: '5glPFBAuA1C85tBcVWVzvO', art: 'tide', colors: ['#1a2c55', '#e0a35a'] },
-    { title: 'ガーデン', by: '藤井 風', year: '2022', spotify: '5U4PgFWzfzY7VEg9Ck4ziF', art: 'petals', colors: ['#2c5a44', '#e8a0a0'] },
-    { title: '踊り子', by: 'Vaundy', year: '2021', spotify: '4xk70Qur2QeRmWIzWPC63V', art: 'swirl', colors: ['#221a30', '#d8482f'] },
-    { title: 'らしさ', by: 'Official髭男dism', year: '2025', spotify: '2TRxremVZ0t2JVu5OFxbiA', art: 'lanes', colors: ['#2a5a78', '#c85a34'] },
-    { title: 'ピースサイン', by: '米津玄師', year: '2017', spotify: '6QpWIlT6WqmwSYpR9Tjb13', art: 'burst', colors: ['#1f3a6e', '#f0b83a'] },
+    { title: '満ちてゆく', by: '藤井 風', year: '2024', spotify: '5glPFBAuA1C85tBcVWVzvO', art: 'tide', colors: ['#3a2413', '#c99b62'], paper: '#4b3a26',
+      jacket: 'https://image-cdn-fa.spotifycdn.com/image/ab67616d00001e02e14db96c6e4aff1d7549bb5c' },
+    { title: 'ガーデン', by: '藤井 風', year: '2022', spotify: '5U4PgFWzfzY7VEg9Ck4ziF', art: 'petals', colors: ['#7a2a1c', '#f5a36b'], paper: '#f3a07a',
+      jacket: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02af62b027ee85ae2e2f7c9702' },
+    { title: '踊り子', by: 'Vaundy', year: '2021', spotify: '4xk70Qur2QeRmWIzWPC63V', art: 'swirl', colors: ['#1f2b28', '#c8281f'], paper: '#7c2a24',
+      jacket: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e027535e19e3d6c39514160db60' },
+    { title: 'らしさ', by: 'Official髭男dism', year: '2025', spotify: '2TRxremVZ0t2JVu5OFxbiA', art: 'lanes', colors: ['#173f86', '#e6edf4'], paper: '#cfdbe8',
+      jacket: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e02f4de317fc33b8b30a48b579d' },
+    { title: 'ピースサイン', by: '米津玄師', year: '2017', spotify: '6QpWIlT6WqmwSYpR9Tjb13', art: 'burst', colors: ['#b8322c', '#f1efe8'], paper: '#ecebe6',
+      jacket: 'https://image-cdn-ak.spotifycdn.com/image/ab67616d00001e0294c728fad78f58f37b3a9390' },
   ],
 
   // ふたの裏の封筒に入っている手紙。1 行ずつ。ps は追伸。最後に名前が入ります

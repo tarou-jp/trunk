@@ -65,6 +65,11 @@ const SLEEVE_ART = [
 
 export function paintSleeve(g, s, album, i, img) {
   const c = album.colors || ['#22264a', '#ff7a59'];
+  if (album.jacket && !album.blocked) {   // 本物のジャケットは covers.js が重ねる。ここは、遠目に見える紙の色だけ
+    g.fillStyle = album.paper;
+    g.fillRect(0, 0, s, s);
+    return;
+  }
   if (img) { cover(g, img, 0, 0, s, s); return; }
   g.fillStyle = c[0];
   g.fillRect(0, 0, s, s);
@@ -158,11 +163,11 @@ function buildRecords(ctx) {
 
   const y = F[2];
   const cx = 0.17;   // 低い棚の中心
-  const lx = 0.165;  // 壁の桟の中心
+  const lx = 0.145;  // 壁の桟の中心
   const z = zb + 0.075;
   const top = y + 0.165;
-  const R = 0.041;   // 盤の半径
-  const S = 0.086;   // 表紙の一辺
+  const R = 0.039;   // 盤の半径
+  const S = 0.082;   // 表紙の一辺
 
   // ── 低い棚
   B.put(M.walnut, rboxG(0.27, 0.014, 0.134, 0.004), cx, top - 0.007, z);
@@ -341,20 +346,20 @@ function buildRecords(ctx) {
   // ── 壁の桟
   const ly = y + 0.385;
   const lz = zb + 0.02;
-  B.put(M.walnut, boxG(0.39, 0.008, 0.034), lx, ly - 0.004, lz);
-  B.put(M.walnut, boxG(0.39, 0.012, 0.005), lx, ly + 0.002, lz + 0.0155);
+  B.put(M.walnut, boxG(0.43, 0.008, 0.034), lx, ly - 0.004, lz);
+  B.put(M.walnut, boxG(0.43, 0.012, 0.005), lx, ly + 0.002, lz + 0.0155);
   for (const e of [-1, 1]) B.put(M.brass, rod(v3(lx + e * 0.15, ly - 0.008, lz + 0.01), v3(lx + e * 0.15, ly - 0.04, zb + 0.004), 0.003, 0.003, 5));
 
   // ── 表紙と盤
-  const LEAN = -0.13;
-  const look = anchor(body, cx - 0.005, y + 0.315, zb + 0.07, 0, 0.2);
+  const LEAN = -0.2;   // look と同じ傾き。寄ったとき、表紙が画面とぴったり平行になる
+  const look = anchor(body, cx - 0.022, y + 0.315, zb + 0.07, 0, 0.2);
+  const OUT_P = 0.25;   // 口から抜け出て、まだ表紙のうしろにある
   const shine = shineTex();
   const topG = new THREE.CircleGeometry(R - 0.0003, 48).rotateX(-PI / 2);
   const vinylM = mat(0x0b0b0e, { roughness: 0.24, metalness: 0.35 });
   const vinylG = lathe([[0.0016, 0], [R, 0], [R, 0.0011], [0.017, 0.0016], [0.0016, 0.0016]], 44);
   const recs = albums.map((album, i) => {
-    const x = lx + (i - (albums.length - 1) / 2) * Math.min(0.094, (0.382 - S) / Math.max(1, albums.length - 1));
-    const dz = albums.length > 4 ? (i % 2 ? -0.003 : 0.003) : 0;   // 五枚だと端が重なるので、一枚おきに前後させて立てる
+    const x = lx + (i - (albums.length - 1) / 2) * Math.min(0.094, (0.42 - S) / Math.max(1, albums.length - 1));   // 隣と重ねない
     const g = new THREE.Group();
     body.add(g);
     const back = add(g, boxG(S, S, 0.0035), M.kraft, 0, S / 2, 0);
@@ -388,7 +393,7 @@ function buildRecords(ctx) {
     grip.visible = false;
     hit(grip, 'music', i, look, 0.5);
     // st：in = 表紙の中、out = 口から抜け出ている、held = 手で持っている、on = 皿の上
-    return { album, x, dz, g, back, face, pose, spin, glint, grip, k: 0, p: 0, st: 'in', f: 0, w: 0, flat: 0, over: false, hand: v3() };
+    return { album, x, draw, g, back, face, pose, spin, glint, grip, k: 0, p: 0, st: 'in', f: 0, w: 0, flat: 0, over: false, hand: v3() };
   });
 
   // プレーヤーそのものも押せる（針の上げ下げ）
@@ -431,6 +436,9 @@ function buildRecords(ctx) {
       if (audio) audio.music.preload(i, albums[i]);
     },
   };
+  deck.recs = recs;
+  deck.S = S;
+  deck.R = R;
   state.deck = deck;
   const arm = { a: restA, up: 0, dropA: A_OUT };
 
@@ -443,7 +451,7 @@ function buildRecords(ctx) {
     const a = v3();
     const b = v3();
     recs.forEach((r, i) => {
-      const OUT = v3(r.x, ly + 0.012 + S / 2 + 0.052, lz + 0.039);
+      const OUT = v3(r.x, ly + S / 2 + 0.064, lz + 0.01);
       r.grip.userData.grab = {
         can: () => !!state.sel && state.sel.userData.action.type === 'music' && r.st !== 'in',
         start() {
@@ -477,7 +485,7 @@ function buildRecords(ctx) {
             return true;
           }
           r.st = 'out';   // ほかで離した：表紙の上へ戻る
-          r.p = 0.3;
+          r.p = OUT_P;
           return false;
         },
       };
@@ -538,7 +546,7 @@ function buildRecords(ctx) {
       if (r.st === 'on') {
         if (clear) r.p = toward(r.p, 1, dt / 0.85);
       } else if (r.st !== 'held') {
-        const goal = r.st === 'out' ? 0.3 : 0;
+        const goal = r.st === 'out' ? OUT_P : 0;
         if (r.p <= 0.8 || parked) r.p = toward(r.p, goal, dt / (goal > r.p ? 0.85 : 0.6));
       }
       r.w = toward(r.w, r.st === 'on' && !clear && r.p < 1 ? 1 : 0, dt / 0.2);
@@ -602,15 +610,15 @@ function buildRecords(ctx) {
       // 表紙：選ぶと桟から一歩前へ出て、まっすぐ立つ
       const pick = r.st !== 'in' || r.p > 0.02 ? 1 : r.back.userData.hot * 0.55;
       r.k += (pick - r.k) * Math.min(1, dt * 6);
-      const a = LEAN * (1 - r.k);
-      r.g.position.set(r.x, ly + r.k * 0.012, lz + 0.006 + r.dz * (1 - r.k) + r.k * 0.034);
+      const a = LEAN;
+      r.g.position.set(r.x, ly, lz + 0.011);   // 表紙は動かない。選ぶと、盤だけが出てくる
       r.g.rotation.x = a;
-      r.face.material.emissiveIntensity = 0.12 + r.k * 0.3;
+      r.face.material.emissiveIntensity = 0.12 + r.k * 0.15;
       // 盤：表紙の口から上へ抜け、弧を描いて皿の上へ。寝かせて、降ろす
-      const s1 = sm(r.p, 0, 0.32);
+      const s1 = sm(r.p, 0, OUT_P);
       const s2 = sm(r.p, 0.26, 0.86);
       const s3 = sm(r.p, 0.8, 1);
-      const up = S / 2 + 0.006 + 0.046 * s1;   // 口から半分あまり抜け出る（画面の外へ出ない高さ）
+      const up = S / 2 + 0.006 + 0.058 * s1;   // 題名の紙が見えるところまで抜け出る
       const ay = r.g.position.y + up * Math.cos(a);
       const az = r.g.position.z + up * Math.sin(a) - 0.001;
       const arc = Math.sin(PI * s2);

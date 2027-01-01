@@ -86,29 +86,28 @@ a { color: inherit; }
   text-decoration: none;
 }
 
-/* レコードの公式プレーヤー。寄っているときはカードの場所に、離れたら右下に */
+/* 棚の本物のジャケット（covers.js）。角の丸みは Spotify の決まり */
+.covers { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.covers img { position: absolute; left: 0; top: 0; max-width: none; border-radius: 4px; opacity: 0; visibility: hidden; }
+.covers img.on { opacity: 1; visibility: visible; transition: opacity 0.25s; }
+
+/* レコードの公式プレーヤー。右下の細い帯 */
 .radio {
   position: fixed;
   z-index: 3;
-  top: 50%; right: 5vw;
+  right: 24px; bottom: 24px;
   width: min(340px, calc(100% - 24px));
-  height: 152px;
-  margin-top: -76px;
+  height: 80px;
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.4s, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.4s;
 }
 .radio.open { opacity: 1; visibility: visible; }
-.radio iframe { height: 152px; }
-.radio:not(.side) { height: 352px; margin-top: -176px; }
-.radio:not(.side) iframe { height: 352px; }
-.radio.side { transform: translate(calc(5vw - 24px), calc(50vh - 100px)); }
-.radio iframe { display: block; border: 0; }
-.tuned .card { opacity: 0; visibility: hidden; pointer-events: none; transition-delay: 0s; }
+.radio iframe { display: block; height: 80px; border: 0; }
 
 /* スクリーンの予告編。この上には何も重ねない */
-.cinema { position: fixed; z-index: 4; background: #000; visibility: hidden; }
-.cinema.open { visibility: visible; }
+.cinema { position: fixed; left: 0; top: 0; z-index: 4; transform-origin: 0 0; background: #000; opacity: 0; visibility: hidden; }
+.cinema.open { opacity: 1; visibility: visible; transition: opacity 0.5s; }
 .cinema iframe { display: block; width: 100%; height: 100%; border: 0; }
 
 .card .story { font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; font-size: 15px; }
@@ -154,11 +153,9 @@ a { color: inherit; }
   }
   .card.open { transform: none; }
   .card h2 { font-size: 25px; }
-  .radio, .radio:not(.side) { top: auto; right: 12px; bottom: 12px; margin: 0; width: calc(100% - 24px); }
-  .radio.side { transform: none; }
-  /* 本や写真を見ているあいだは、いちばん上で薄くなる */
-  .radio.side.up { height: 80px; transform: translateY(calc(104px - 100dvh)); }
-  .radio.side.up iframe { height: 80px; }
+  .radio { left: 12px; right: 12px; bottom: 12px; width: auto; }
+  /* 本や写真のカードが出ているあいだは、いちばん上へ */
+  .radio.up { transform: translateY(calc(104px - 100dvh)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

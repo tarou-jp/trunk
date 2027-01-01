@@ -27,7 +27,7 @@ export function buildMan(ctx) {
   const man = new THREE.Group();
   man.scale.setScalar(S);
   body.add(man);
-  const { head, helm, arms, legs, pads } = buildSuit(ctx, man, ctx.content.owner.name.split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase()).slice(0, 3).join(''));
+  const { head, helm, arms, legs, pads } = buildSuit(ctx, man, ctx.content.owner.initials.join(''));
 
   // 二本の骨で、付け根 a から先 b へ届かせる。pole = ひじ・ひざの向き
   const d = v3(); const perp = v3(); const el = v3(); const end = v3(); const ax = v3(); const ay = v3(); const az = v3();
