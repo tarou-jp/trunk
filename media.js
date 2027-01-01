@@ -420,6 +420,16 @@ function buildRecords(ctx) {
       }
     },
     toggle() { if (this.want >= 0) this.play = !this.play; },
+    // 皿に載せて、針を降ろす
+    put(i, p = 0) {
+      recs.forEach((q) => { if (q.st === 'on') q.st = 'in'; });
+      recs[i].st = 'on';
+      recs[i].p = p;
+      this.want = i;
+      this.play = true;
+      arm.dropA = A_OUT;
+      if (audio) audio.music.preload(i, albums[i]);
+    },
   };
   state.deck = deck;
   const arm = { a: restA, up: 0, dropA: A_OUT };
@@ -463,13 +473,7 @@ function buildRecords(ctx) {
         },
         end() {
           if (r.over) {   // 皿の上で離した：載って、鳴りはじめる
-            recs.forEach((q) => { if (q.st === 'on') q.st = 'in'; });
-            r.st = 'on';
-            r.p = 0.8;
-            deck.want = i;
-            deck.play = true;
-            arm.dropA = A_OUT;
-            if (audio) audio.music.preload(i, albums[i]);
+            deck.put(i, 0.8);
             return true;
           }
           r.st = 'out';   // ほかで離した：表紙の上へ戻る

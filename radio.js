@@ -1,4 +1,4 @@
-// レコードの音。Spotify の公式プレーヤー（映像なし・音だけの小さな再生盤）を、盤を載せたときにはじめて呼び出す。
+// レコードの音と、本物のジャケット。Spotify の公式プレーヤー（映像なし・音だけ）を、表紙を選んだときにはじめて呼び出す。
 // 音源は配らず、プレーヤーの見た目にも手を加えない。針の上げ下げと、再生・停止がつながる。
 
 export function createRadio(host) {
@@ -13,7 +13,8 @@ export function createRadio(host) {
   let dur = 0;
   let seekTo = -1;
   let calm = 0;         // 自分で止めた直後の、遅れて届く知らせを聞き流す
-  const r = { failed: false, on: false, onplay: null, onpause: null };
+  // ready = 選んだ曲のジャケットが出せる
+  const r = { failed: false, on: false, onplay: null, onpause: null, get ready() { return ready; } };
 
   const boot = () => {
     api = api || new Promise((ok, ng) => {
@@ -42,10 +43,11 @@ export function createRadio(host) {
     try { a = await boot(); } catch (err) { r.failed = true; return; }
     if (ctl || r.making) return;
     r.making = true;
+    setTimeout(() => { if (!r.seen) r.failed = true; }, 12000);   // 再生盤が遮られている
     const first = id;
     a.createController(slot, { uri: `spotify:track:${first}`, width: '100%', height: 152 }, (c) => {
       ctl = c;
-      c.addListener('ready', () => { ready = true; if (want) go(); });
+      c.addListener('ready', () => { ready = r.seen = true; r.failed = false; if (want) go(); });
       c.addListener('playback_update', (e) => {
         const d = e.data;
         if (d.duration) dur = d.duration;

@@ -99,6 +99,9 @@ a { color: inherit; }
   transition: opacity 0.4s, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.4s;
 }
 .radio.open { opacity: 1; visibility: visible; }
+.radio iframe { height: 152px; }
+.radio:not(.side) { height: 352px; margin-top: -176px; }
+.radio:not(.side) iframe { height: 352px; }
 .radio.side { transform: translate(calc(5vw - 24px), calc(50vh - 100px)); }
 .radio iframe { display: block; border: 0; }
 .tuned .card { opacity: 0; visibility: hidden; pointer-events: none; transition-delay: 0s; }
@@ -151,7 +154,7 @@ a { color: inherit; }
   }
   .card.open { transform: none; }
   .card h2 { font-size: 25px; }
-  .radio { top: auto; right: 12px; bottom: 12px; margin: 0; width: calc(100% - 24px); }
+  .radio, .radio:not(.side) { top: auto; right: 12px; bottom: 12px; margin: 0; width: calc(100% - 24px); }
   .radio.side { transform: none; }
   /* 本や写真を見ているあいだは、いちばん上で薄くなる */
   .radio.side.up { height: 80px; transform: translateY(calc(104px - 100dvh)); }

@@ -603,7 +603,11 @@ async function start(step) {
   {
     const tune = audio.music;
     const own = { preload: tune.preload, start: tune.start, stop: tune.stop };
-    tune.preload = (i, al) => (al && al.spotify ? radio.load(al.spotify) : own.preload(i, al));
+    tune.preload = (i, al) => {
+      if (!al || !al.spotify) { own.preload(i, al); return; }
+      if ((radio.on || trunk.deck.play) && trunk.deck.want !== i) { trunk.deck.play = false; radio.stop(); }   // 次の一枚を選んだら、いまの曲は針を上げる
+      radio.load(al.spotify);
+    };
     tune.start = (i, al, frac, moved) => {
       if (!al || !al.spotify) { own.start(i, al, frac); return; }
       audio.sfx('needle');
@@ -611,7 +615,12 @@ async function start(step) {
     };
     tune.stop = () => { if (radio.on) { radio.stop(); audio.sfx('lift', 0.1); } else own.stop(); };
     // 再生盤のほうで押しても、針がついてくる
-    radio.onplay = () => { if (trunk.deck.want >= 0) trunk.deck.play = true; };
+    radio.onplay = () => {
+      const a = focused ? focused.userData.action : null;
+      const d = trunk.deck;
+      if (a && a.type === 'music' && a.index !== d.want) d.put(a.index);
+      else if (d.want >= 0) d.play = true;
+    };
     radio.onpause = () => { trunk.deck.play = false; };
   }
   const p0 = new THREE.Vector3();
@@ -638,14 +647,13 @@ async function start(step) {
       }
     } else cinema.hide();
 
-    // 曲：盤が載っているあいだ、再生盤を出す
+    // 曲：表紙を選んでいるあいだは、本物のジャケットを大きく。離れても、鳴っているあいだは小さく残す
     const d = trunk.deck;
-    const al = d.want >= 0 ? MEDIA.music()[d.want] : null;
     const a = focused ? focused.userData.action : null;
-    const there = !!a && a.type === 'music';
-    const show = !!al && !!al.spotify && !radio.failed && trunk.powered() && !cinema.on && (d.play || there);
-    const dock = there && a.index === d.want;
-    setClass(radioEl, 'open', show);
+    const dock = !!a && a.type === 'music';
+    const al = MEDIA.music()[dock ? a.index : d.want];
+    const show = !!al && !!al.spotify && !radio.failed && !cinema.on && (dock || (d.play && trunk.powered()));
+    setClass(radioEl, 'open', show && radio.ready);
     setClass(radioEl, 'side', !dock);
     setClass(radioEl, 'up', cardOpen && !dock);
     setClass(document.body, 'tuned', show && dock);
