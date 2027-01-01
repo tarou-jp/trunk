@@ -64,13 +64,13 @@ export const CONTENT = {
 
   // 好きな映画 1 本 = 一階のシアタールームのポスター 1 枚（6 枚まで）。映写機に掛けると、スクリーンで公式の予告編が流れます。
   // youtube は、配給会社の公式チャンネルにある予告編の番号（アドレスの v= のうしろ）。
-  // still は、公式チャンネルの予告編の見出し画像（壁に掛かる絵）。届かないときは art の絵になります。
+  // poster は、壁に掛かるポスター（TMDB の画像）。届かないときは art の絵になります。使うかぎり、壁の下の TMDB の札は外さないでください（利用の条件）。
   // art は、このサイトのために描いた絵の名前: 'dunes' / 'rain' / 'ring' / 'beam'（prints.js）。colors は地の色と、差し色
   films: [
-    { title: 'オデッセイ', year: '2015', by: 'リドリー・スコット', youtube: 'GLt2yShFGXg', still: 'https://i.ytimg.com/vi/GLt2yShFGXg/maxresdefault.jpg', art: 'dunes', colors: ['#5a1f10', '#e0793a'] },
-    { title: 'マトリックス', year: '1999', by: 'ラナ＆リリー・ウォシャウスキー', youtube: 'nUEQNVV3Gfs', still: 'https://i.ytimg.com/vi/nUEQNVV3Gfs/maxresdefault.jpg', art: 'rain', colors: ['#07160f', '#4fd07a'] },
-    { title: 'インターステラー', year: '2014', by: 'クリストファー・ノーラン', youtube: 'hCW9ouUHAbM', still: 'https://i.ytimg.com/vi/0vxOhd4qlnA/maxresdefault.jpg', art: 'ring', colors: ['#0f1c30', '#f0a850'] },
-    { title: 'プロジェクト・ヘイル・メアリー', year: '2026', by: 'フィル・ロード＆クリストファー・ミラー', youtube: 'skrl5yRfnb0', still: 'https://i.ytimg.com/vi/skrl5yRfnb0/maxresdefault.jpg', art: 'beam', colors: ['#123848', '#ffb03a'] },
+    { title: 'オデッセイ', year: '2015', by: 'リドリー・スコット', youtube: 'GLt2yShFGXg', poster: 'https://image.tmdb.org/t/p/w500/zb8ExBIjEbXDfjmXoFQHXVIaf2v.jpg', art: 'dunes', colors: ['#5a1f10', '#e0793a'] },
+    { title: 'マトリックス', year: '1999', by: 'ラナ＆リリー・ウォシャウスキー', youtube: 'nUEQNVV3Gfs', poster: 'https://image.tmdb.org/t/p/w500/tlSn7UnfH2LxrBRwfTLs3JSYOTO.jpg', art: 'rain', colors: ['#07160f', '#4fd07a'] },
+    { title: 'インターステラー', year: '2014', by: 'クリストファー・ノーラン', youtube: 'hCW9ouUHAbM', poster: 'https://image.tmdb.org/t/p/w500/auQjFBfCWSL6DpQhWVCZ6wFtDm6.jpg', art: 'ring', colors: ['#0f1c30', '#f0a850'] },
+    { title: 'プロジェクト・ヘイル・メアリー', year: '2026', by: 'フィル・ロード＆クリストファー・ミラー', youtube: 'skrl5yRfnb0', poster: 'https://image.tmdb.org/t/p/w500/laVssxUceGPReVeLM6GVVDwXBF3.jpg', art: 'beam', colors: ['#123848', '#ffb03a'] },
   ],
 
   // 読んだ技術書 1 冊 = 二階の仕事部屋の本棚の、いちばん上の段の 1 冊（6 冊まで）。押すと引き出して表紙を見せます。
