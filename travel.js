@@ -2,10 +2,11 @@
 
 import * as THREE from 'three';
 import { add, mat, boxG, flatG, board, fit, mulberry, F_GOTHIC, F_DOT, F_HAND } from './kit.js';
-import { paintPolaroid } from './art.js';
+import { paintPolaroid, printSize } from './art.js';
 import { PI, v3, rod, tube, ballG, plate, extrude } from './parts.js';
 import { panelG, bendG, corner } from './forms.js';
 import { PREFS } from './japan.js';
+import { favoriteOf } from './chest.js';
 
 const SERIF = '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif';
 const sm = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -357,7 +358,7 @@ function paintVisa(g, w, h, left, list, from, no) {
 // ───────────────────────── 置く
 
 export function buildTravel(ctx, page, P) {
-  const { M, ticks, redraws, sheet, loadImg, anchor, hit, state, content, audio } = ctx;
+  const { M, ticks, redraws, sheet, photo, loadImg, anchor, hit, state, content, audio } = ctx;
   const sfx = (name) => { if (audio) audio.sfx(name); };
 
   // ── 日本地図。上下の桟に挟んで掛けてある
@@ -386,7 +387,7 @@ export function buildTravel(ctx, page, P) {
   };
 
   // ── 行った県は色だけ。写真とピンは、お気に入りの一か所だけ。そこのピンから赤い糸を引いて、海の上に留める
-  const fav = content.favorite;
+  const fav = favoriteOf(content);
   const spot = fav && (places.find((p) => p.name === fav.place) || placesOf([fav.at ? { name: fav.place, at: fav.at } : fav.place])[0]);
   if (spot) {
     const [px, py] = onMap(spot.lat, spot.lon);
@@ -395,17 +396,18 @@ export function buildTravel(ctx, page, P) {
     const x = CX - MW / 2 + (west ? 0.185 : 0.865);
     const y = CY - MH / 2 + (west ? 0.5 : 0.36);
     const rz = west ? 0.06 : -0.05;
-    const pw = 0.22;
-    const ph = 0.264;
-    const b = board(600, 720);
+    const pr = printSize(fav.r || 1, 0.24, 0.272, 0.0135, 0.04);
+    const pw = pr.w;
+    const ph = pr.h;
+    const b = board(Math.round(pw * 2900), Math.round(ph * 2900));
     let img = null;
-    const trip = { name: fav.place, date: fav.date || '', scenery: fav.scenery };
-    const draw = () => b.draw((g) => paintPolaroid(g, 600, 720, trip, img));
+    const trip = { name: [fav.place, fav.date].filter(Boolean).join('　'), date: fav.date || '', scenery: fav.scenery };
+    const draw = () => b.draw((g) => paintPolaroid(g, b.w, b.h, trip, img, pr));
     draw();
     redraws.push(draw);
     loadImg(fav.photo, (im) => { img = im; draw(); });
     P.put(M.paper, plate(pw, ph, 0.003, 0.004, 0.0008), x, y, 0.0105, [0, 0, rz]);
-    const m = sheet(b.t, pw, ph, { roughness: 0.6 });
+    const m = photo(b.t, pw, ph);
     m.position.set(x, y, 0.0124);
     m.rotation.z = rz;
     page.add(m);

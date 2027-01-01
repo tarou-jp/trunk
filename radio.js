@@ -17,7 +17,7 @@ export function createRadio(host) {
   let calm = 0;         // 自分で止めた直後の、遅れて届く知らせを聞き流す
   let late = 0;
   // ready = 選んだ曲の再生盤が出せる。set(id) = その曲の盤が、いまプレーヤーに載っているか（載っていない曲は、決して鳴らさない）
-  const r = { failed: false, on: false, onplay: null, onpause: null, set: () => false, get ready() { return !!now && now.ready; } };
+  const r = { failed: false, on: false, onplay: null, onpause: null, onend: null, set: () => false, get ready() { return !!now && now.ready; } };
 
   const fail = () => { if (r.failed) return; r.failed = true; if (r.onfail) r.onfail(); };
   const boot = () => {
@@ -36,7 +36,7 @@ export function createRadio(host) {
   // 一曲ぶんのプレーヤーを作る。ready になったら（または時間切れで）終わる
   const make = (id) => {
     if (tracks.has(id)) return tracks.get(id).made;
-    const k = { id, ctl: null, ready: false, playing: false, busy: false, fresh: true, dur: 0, seekTo: -1, free: false, kick: 0, box: document.createElement('div') };
+    const k = { id, ctl: null, ready: false, playing: false, busy: false, fresh: true, ended: false, pos: 0, dur: 0, seekTo: -1, free: false, kick: 0, box: document.createElement('div') };
     const slot = document.createElement('div');
     k.box.append(slot);
     host.append(k.box);
@@ -54,13 +54,20 @@ export function createRadio(host) {
         c.addListener('playback_update', (e) => {
           const d = e.data;
           if (d.duration) k.dur = d.duration;
-          const over = SHY && d.duration > 0 && d.position >= d.duration - 60;   // 曲の終わりに立っている（鳴ってはいない）
+          // 曲の終わりに立っている（鳴ってはいない）。終わっても「止まった」とは知らされず、「再生中・位置は終わり」のまま黙る
+          const over = d.duration > 0 && d.position >= d.duration - 60;
+          const done1 = k.playing && (over || (d.isPaused && k.dur > 0 && k.pos > k.dur - 1500));
+          k.pos = d.position;
+          if (done1) {   // 鳴り終わった
+            k.playing = false; k.busy = false; k.fresh = true; k.ended = true; k.pos = 0; k.kick = performance.now() + 2000;
+            if (k === now) { if (r.onend) r.onend(); else if (r.onpause) r.onpause(); }
+            return;
+          }
           k.busy = !d.isPaused;
           if (!(want && k === now) && !r.set(k.id)) { if (!d.isPaused) c.pause(); return; }   // 盤を載せる前に鳴りだしたら、どれだけ遅れて来ても止める
           if (over) {
             const t = performance.now();
-            if (k.playing) { k.playing = false; k.fresh = true; k.kick = t + 2000; if (k === now && r.onpause) r.onpause(); }   // 鳴り終わった
-            else if (!d.isPaused && t > k.kick) { k.kick = t + 2000; c.resume(); c.seek(1); }   // 再生盤のボタンで押された：頭から鳴らす
+            if (SHY && !d.isPaused && t > k.kick) { k.kick = t + 2000; c.resume(); c.seek(1); }   // 再生盤のボタンで押された：頭から鳴らす
           } else if (!d.isPaused && !d.isBuffering) {
             k.fresh = false;
             if (!k.playing && performance.now() > calm) {
@@ -92,7 +99,8 @@ export function createRadio(host) {
   function go() {
     const k = now;
     let at = k.seekTo >= 0 && k.dur ? Math.round((k.seekTo * k.dur) / 1000) : -1;   // 秒。0 秒は受けつけてもらえないので、頭は 1 秒
-    if (SHY && k.fresh) at = Math.max(1, at);
+    if ((SHY || k.ended) && k.fresh) at = Math.max(1, at);   // 終わりに立っている曲は、頭から
+    k.ended = false;
     k.seekTo = -1;
     k.kick = performance.now() + 2000;
     // 終わりに立っている曲は、再開と頭出しを続けて送ると、そこから鳴りだす

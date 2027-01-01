@@ -168,12 +168,17 @@ async function start(step) {
   if (bloom.blendMaterial) Object.assign(bloom.blendMaterial, GLOW);
   scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.blending === THREE.AdditiveBlending) Object.assign(m, GLOW); });
   // 仕上げ：周辺減光とフィルムの粒。色の変換と同じ一回の描画で済ませる
-  const FILM = `{ float hole = (vUv.x > uHole.x && vUv.y > uHole.y && vUv.x < uHole.z && vUv.y < uHole.w) ? clamp(gl_FragColor.a, 0., 1.) : 1.;
+  // 写真（trunk の print）は、不透明度 0.5 を目印に書いてある。そこだけ色づけをせず、元の写真の明るさと色のまま出す
+  const RAW = `float raw = (vUv.x > uHole.x && vUv.y > uHole.y && vUv.x < uHole.z && vUv.y < uHole.w) ? 0. : clamp((1. - gl_FragColor.a) * 2., 0., 1.);
+      vec3 rawC = clamp(gl_FragColor.rgb, 0., 1.);
+      rawC = mix(rawC * 12.92, 1.055 * pow(rawC, vec3(1. / 2.4)) - 0.055, step(0.0031308, rawC));`;
+  const FILM = (own) => `{ float hole = (vUv.x > uHole.x && vUv.y > uHole.y && vUv.x < uHole.z && vUv.y < uHole.w) ? clamp(gl_FragColor.a, 0., 1.) : 1.;
       vec2 fd = vUv - 0.5;
       vec3 gc = clamp(gl_FragColor.rgb, 0., 1.);
       gc = mix(gc, gc * gc * (3. - 2. * gc), 0.22);
       gc = mix(vec3(dot(gc, vec3(.299, .587, .114))), gc, 1.08);
-      gl_FragColor.rgb = gc * (1. - dot(fd, fd) * 0.5);
+      ${own ? 'gc = mix(gc, rawC, raw);' : ''}
+      gl_FragColor.rgb = gc * (1. - dot(fd, fd) * 0.5${own ? ' * (1. - raw)' : ''});
       gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uT) * 43758.5453) - 0.5) * 0.025;
       gl_FragColor = vec4(clamp(gl_FragColor.rgb, 0., 1.) * hole, hole); }`;
   const out = new OutputPass();
@@ -181,9 +186,10 @@ async function start(step) {
   {
     const src = out.material.fragmentShader;
     const head = 'uniform sampler2D tDiffuse;';
+    const take = 'gl_FragColor = texture2D( tDiffuse, vUv );';
     const end = src.lastIndexOf('}');
-    if (src.includes(head) && end > 0) {
-      out.material.fragmentShader = src.slice(0, end).replace(head, `${head}\nuniform float uT;\nuniform vec4 uHole;`) + FILM + '\n}';
+    if (src.includes(head) && src.includes(take) && end > 0) {
+      out.material.fragmentShader = src.slice(0, end).replace(head, `${head}\nuniform float uT;\nuniform vec4 uHole;`).replace(take, `${take}\n${RAW}`) + FILM(true) + '\n}';
       out.material.uniforms.uT = film.uniforms.uT;
       out.material.uniforms.uHole = film.uniforms.uHole;
       composer.addPass(out);
@@ -194,7 +200,7 @@ async function start(step) {
         uniforms: { tDiffuse: { value: null }, uT: film.uniforms.uT, uHole: film.uniforms.uHole },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         fragmentShader: `uniform sampler2D tDiffuse; uniform float uT; uniform vec4 uHole; varying vec2 vUv;
-          void main(){ gl_FragColor = texture2D(tDiffuse, vUv); ${FILM} }`,
+          void main(){ gl_FragColor = texture2D(tDiffuse, vUv); ${FILM(false)} }`,
       });
       composer.addPass(fp);
     }
@@ -644,6 +650,7 @@ async function start(step) {
     };
     radio.onfail = () => { if (focused && focused.userData.action.type === 'music') openCard(focused.userData.action); };
     radio.onpause = () => { trunk.deck.play = false; };
+    radio.onend = () => trunk.deck.finish();   // 曲が終わったら盤は表紙へ帰る。radio.on が下りるので、BGM も戻る
   }
   const p0 = new THREE.Vector3();
   const p1 = new THREE.Vector3();

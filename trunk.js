@@ -12,7 +12,8 @@ import {
   mat, add, boxG, flatG, rboxG, paint, board, tile, mulberry,
   glowSprite, glowTexture, Bag, noiseCanvas, normalFrom, F_GOTHIC,
 } from './kit.js';
-import { woodTex, paintSticker, STICKER_SHAPES, paintDeco, paintTag, paintLining } from './art.js';
+import { paintTravel, TRAVEL } from './stickers.js';
+import { woodTex, paintDeco, paintTag, paintLining } from './art.js';
 import { PI, v3, Q, lathe, rrShape, extrude, plate, tube, ballG, sagPoints } from './parts.js';
 import { buildRooms } from './rooms.js';
 import { buildLid } from './lid.js';
@@ -154,15 +155,27 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
     m.receiveShadow = true;
     return m;
   };
+  // 写真：部屋の暗い照明を受けず、元の明るさと色のまま見せる。不透明度 0.5 は、仕上げの色づけ（main の FILM）に「ここは写真」と伝える目印。
+  // 屋根の電池を外したときだけは、ほかと一緒に暗くなる
+  const lit = { value: 1 };
+  const photo = (tex, w, h) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+    m.material.onBeforeCompile = (s) => {
+      s.uniforms.uLit = lit;
+      s.fragmentShader = `uniform float uLit;\n${s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = vec4(outgoingLight * uLit, 0.5);')}`;
+    };
+    return m;
+  };
   // 切り抜きのある絵（ステッカーなど）
   const decal = (tex, w, h, o = {}) => sheet(tex, w, h, {
     alphaTest: 0.5, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...o,
   });
-  const loadImg = (src, done) => {
+  const loadImg = (src, done, fail) => {
     if (!src) return;
     const img = new Image();
     if (/^https?:/.test(src)) img.crossOrigin = 'anonymous';
     img.onload = () => done(img);
+    if (fail) img.onerror = fail;
     img.src = src;
   };
   // 押せる物の、正面の位置と向き（+z が見る側）
@@ -691,17 +704,15 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
 
   // ───────────────────────── 背中のステッカー（旅）
 
-  const trips = content.trips.slice(0, 8);
-  const SLOT = [[-0.4, 1.41, -0.1], [0.34, 1.38, 0.12], [-0.32, 0.78, 0.09], [0.36, 0.64, -0.13], [0.02, 1.08, 0.05], [0.46, 1.82, -0.05], [-0.02, 0.34, 0.06], [0.5, 1.0, 0.2]];
-  const SS = trips.length <= 4 ? 0.62 : 0.44;
+  const trips = content.trips.filter((q) => TRAVEL.includes(q.art)).slice(0, 4);
+  // 貼る場所 [x, y, 傾き, 大きさ]。うしろから見ると x は左右が逆
+  const SLOT = { seoul: [-0.335, 1.385, -0.07, 0.62], kyoto: [0.35, 1.53, 0.08, 0.8], tsukuba: [-0.34, 0.715, 0.05, 0.62], hokkaido: [0.305, 0.74, -0.06, 0.68] };
   trips.forEach((trip, i) => {
-    const [x, y, rot] = SLOT[i];
-    const b = board(512, 512);
-    let img = null;
-    const draw = () => b.draw((g) => paintSticker(g, 512, 512, trip, img, STICKER_SHAPES[i % STICKER_SHAPES.length]));
+    const [x, y, rot, SS] = SLOT[trip.art];
+    const b = board(1024, 1024);
+    const draw = () => b.draw((g) => paintTravel(g, 1024, 1024, trip.art));
     draw();
     redraws.push(draw);
-    loadImg(trip.photos[0], (im) => { img = im; draw(); });
     const m = decal(b.t, SS, SS);
     m.position.set(x, y, -BD / 2 - 0.004);
     m.rotation.set(0, PI, rot);
@@ -900,7 +911,7 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
 
   const ctx = {
     content, lite, audio, root, body, door, B, D, M, CL, cloth, WARM, state, hits, blockers, ticks, redraws, lamps, lights, rivets,
-    sheet, decal, loadImg, anchor, hit, blocker, halo, garland, stitchLine, trips,
+    sheet, photo, decal, loadImg, anchor, hit, blocker, halo, garland, stitchLine, trips,
     dims: { W, HT, BD, DD, ZC, SH, IX0, IX1, zb, zf, zm, IW, ID, F, C, P: P7, stove: { x: 0.4, z: zb + 0.15 } },
   };
   await step('rooms');
@@ -1026,6 +1037,7 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
     state.opened = e + (state.want ? Math.sin(u * PI) * 0.02 * u : 0);
     hinge.rotation.y = -OPEN * state.opened;
     state.pw += ((state.power === false ? 0 : 1) - state.pw) * Math.min(1, dt * 9);
+    lit.value = 0.08 + 0.92 * state.pw;
     const pw = state.pw > 0.3 && state.pw < 0.9 && (t * 30) % 2 < 1 ? state.pw * 0.4 : state.pw;   // 点き消えの一瞬、ちらつく
     lights.forEach((L, i) => {
       const at = i < 3 ? 0.4 + i * 0.15 : 0.36;

@@ -1,10 +1,10 @@
 // ふたの裏の、引き出し二段。金具のレールに乗っていて、手で引いて開ける（押しても開く）。
-// 中には写真が、書類のように縦に立って、左から右へ一列に並んでいる（一段に 20 枚まで）。
+// 中には写真が、書類のように縦に立って、左から右へ一列に並んでいる（上の段から順に、一段 20 枚まで）。
 // 列の上をなぞると、そこの一枚が浮きあがって、こちらを向く。それを押すか、そのまま上へ引くと、手元に出てくる。
 
 import * as THREE from 'three';
-import { mat, boxG, flatG, Bag, board, mulberry } from './kit.js';
-import { paintPolaroid } from './art.js';
+import { mat, boxG, flatG, Bag, board, mulberry, F_GOTHIC } from './kit.js';
+import { paintPolaroid, printSize } from './art.js';
 import { PI, v3, lathe, plate, tube } from './parts.js';
 
 const sm = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -12,12 +12,44 @@ const toward = (v, goal, step) => (v < goal ? Math.min(goal, v + step) : Math.ma
 
 const DEEP = 0.23;     // たんすの奥行き
 const S = 0.2;         // 引き出せる長さ
-export const PER = 20;
+const PER = 20;        // 見本の絵の枚数（一段ぶん）
+const END = 0.585;     // 写真を立てられる、右の端
+
+// 写真の選び方。開くたびに、かき混ぜて選ぶ（同じ回のあいだは、どこから聞かれても同じ答え）
+//   map：地図に貼る一枚。行った場所（visited）で撮ったものから
+//   rows：引き出しの二段。古い順に、上の段がいっぱいになるまで詰めて、入りきらないぶんだけ下の段へ。
+//         二段でも入りきらないときは、かき混ぜた順に選んだぶんだけ。地図に貼った一枚は、ここには入れない
+let picked = null;
+function pickOf(content) {
+  if (picked) return picked;
+  const all = (content.album || []).slice();
+  for (let i = all.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [all[i], all[k]] = [all[k], all[i]]; }
+  // 場所ごとに写真の数が違うので、先に場所を選ぶ（一つの県ばかりにならないように）
+  const spots = [...new Set(all.filter((p) => p.pin && (content.visited || []).includes(p.name)).map((p) => p.name))];
+  const at = spots[Math.floor(Math.random() * spots.length)];
+  const map = all.find((p) => at && p.pin && p.name === at) || null;
+  const order = new Map(content.album.map((p, i) => [p, i]));      // photos.js に書いてある順 ＝ 古い順
+  const pool = all.filter((p) => p !== map);
+  const fill = (n) => {
+    const line = pool.slice(0, n).sort((a, b) => order.get(a) - order.get(b));
+    const up = line.slice(0, pack(SEED[0], line).filter((s) => !s.year && s.x <= END).length);
+    const low = line.slice(up.length);
+    return pack(SEED[1], low).every((s) => s.x <= END) ? [up, low] : null;
+  };
+  let n = pool.length;
+  let rows = fill(n);
+  while (!rows) rows = fill(--n);
+  picked = { map, rows };
+  return picked;
+}
+export const favoriteOf = (content) => {
+  const { map } = pickOf(content);
+  return map ? { place: map.name, photo: map.photo, r: map.r, date: map.date } : content.favorite;
+};
 
 // 二段ぶんの写真。まだ一枚も無いうちは、見本の絵を 20 枚ずつ入れておく
 export function albumOf(content) {
-  const own = [0, 1].map((i) => (((content.album || [])[i]) || []).slice(0, PER).map((p) => (typeof p === 'string' ? { photo: p } : p)));
-  if (own[0].length || own[1].length) return own;
+  if ((content.album || []).length) return pickOf(content).rows;
   const art = ['sea', 'mountain', 'city', 'snow', 'field'];
   return [0, 1].map((d) => Array.from({ length: PER }, (_, i) => ({ photo: '', scenery: art[(i * 2 + d) % 5], seed: 31 + d * 577 + i * 97 })));
 }
@@ -25,19 +57,30 @@ export function albumOf(content) {
 // 引き手：トランクの持ち手とそろえた、革の帯。両端を真鍮の金具とねじで留める
 const STRAP = [[-0.074, 0, 0.0035], [-0.056, 0, 0.0045], [-0.036, -0.0015, 0.0135], [0, -0.0035, 0.0205], [0.036, -0.0015, 0.0135], [0.056, 0, 0.0045], [0.074, 0, 0.0035]].map((p) => v3(...p));
 
-// 写真を、左の壁から順に立てていく。底の木の溝に差してあるので、どれもほとんどまっすぐ。間と傾きは少しずつ違う
-function pack(seed, n) {
+const SEED = [17, 57];
+// 写真を、左の壁から順に、つめて立てていく。底の木の溝に差してあるので、どれもほとんどまっすぐ。間と傾きは少しずつ違う
+// 年が変わるところと、段のはじめには、年の見出しがついた木の仕切りが立つ（year があるのが仕切り）
+function pack(seed, items) {
   const r = mulberry(seed);
+  const out = [];
   let x = -0.588;
-  return Array.from({ length: n }, () => {
-    const out = { x, lean: 0.022 + r() * 0.05 };
-    x += 0.0215 + r() * 0.0095;
-    return out;
+  let was = '';
+  items.forEach((it) => {
+    const year = (it.date || '').slice(0, 4);
+    if (year && year !== was) {
+      x += was ? 0.018 : 0.0165;
+      out.push({ x, year });
+      x += 0.034;
+      was = year;
+    }
+    out.push({ x, lean: 0.03 + r() * 0.03 });
+    x += 0.0086 + r() * 0.003;
   });
+  return out;
 }
 
 export function buildChest(ctx, page, P) {
-  const { M, ticks, redraws, sheet, loadImg, anchor, hit, blocker, state, content, audio, lite } = ctx;
+  const { M, ticks, redraws, sheet, photo, loadImg, anchor, hit, blocker, state, content, audio, lite } = ctx;
   const sfx = (name) => { if (audio) audio.sfx(name); };
   const felt = mat(0x235a55, { roughness: 1 });
   const CX = 0.75;
@@ -83,20 +126,49 @@ export function buildChest(ctx, page, P) {
   const inChest = () => !!state.sel && ['drawer', 'photo'].includes(state.sel.userData.action.type);
 
   // ── 写真一枚。絵は、要るときに少しずつ描く
-  const PW = 0.136;
+  const PW = 0.168;      // 台紙の、いちばん大きな幅と高さ。引き出しに入る大きさ
   const PH = 0.1632;
-  const RES = lite ? [300, 360] : [450, 540];
-  const backG = plate(PW, PH, 0.0016, 0.002, 0.0004);
-  const paintCard = (o, it) => {
+  const printOf = (it) => printSize(it.r || 1, PW, PH, 0.0075, it.name || it.date ? 0.021 : 0.0075);
+  const memo = (make) => { const got = new Map(); return (p) => { const k = `${p.w.toFixed(4)}x${p.h.toFixed(4)}`; if (!got.has(k)) got.set(k, make(p)); return got.get(k); }; };   // 同じ形の写真は、形も使いまわす
+  const bigOf = memo((p) => { const s = 900 / Math.max(p.w, p.h); return board(Math.round(p.w * s), Math.round(p.h * s)); });
+  // 写真は、トランクを開けてから四枚ずつ読む（はじめに全部読むと、ページが出るのが遅くなる）。開けた引き出しのぶんが先
+  const later = [];
+  let busy = 0;
+  ticks.push(() => {
+    if (!state.want) return;
+    while (busy < 4 && later.length) {
+      const d = drawers.find((q) => q.want);
+      const i = d ? later.findIndex((q) => d.cards.some((c) => c.o === q.o)) : -1;
+      busy++;
+      later.splice(Math.max(0, i), 1)[0].go(() => { busy--; });
+    }
+  });
+  let sharp = null;      // いま細かい絵で見せている一枚
+  const backG = memo((p) => plate(p.w, p.h, 0.0016, 0.002, 0.0004));
+  const paintCard = (o, it, p) => {
     const cap = { name: [it.name, it.date].filter(Boolean).join('　'), date: it.date || '', scenery: it.scenery, seed: it.seed };
-    const b = board(...RES);
-    let img = null;
-    const draw = () => b.draw((g) => paintPolaroid(g, RES[0], RES[1], cap, img));
+    const res = (lite ? 340 : 420) / PH;
+    const b = board(Math.round(p.w * res), Math.round(p.h * res));
+    let img = null;        // 並んでいるときの小さな絵
+    let full = null;       // 手に取ってから読む、細かい絵
+    let asked = false;
+    const draw = () => b.draw((g) => paintPolaroid(g, b.w, b.h, cap, img, p));
     draw();
     redraws.push(draw);
-    loadImg(it.photo, (im) => { img = im; draw(); });
-    const m = sheet(b.t, PW, PH, { roughness: 0.6, emissive: 0xffffff, emissiveMap: b.t, emissiveIntensity: 0.12 });
-    m.position.set(0, PH / 2, 0.0012);
+    if (it.photo) later.push({ o, go: (next) => loadImg(it.photo.replace('photos/', 'photos/s/'), (im) => { img = im; draw(); next(); }, next) });
+    const m = photo(b.t, p.w, p.h);
+    o.userData.shade = (v) => m.material.color.setScalar(v);   // 列に並んでいるあいだは、引き出しの陰のぶんだけ少し落ち着かせる
+    // 手に取った一枚だけ、細かく描いた絵に替える（使いまわしの一枚。四十枚ぶん持つと重い）
+    o.userData.sharp = (v) => {
+      if (v && !asked && it.photo) { asked = true; loadImg(it.photo, (im) => { full = im; }); }
+      if (v && !full) return false;
+      const big = bigOf(p);
+      if (v) big.draw((g) => paintPolaroid(g, big.w, big.h, cap, full, p));
+      const t = v ? big.t : b.t;
+      m.material.map = t;
+      return true;
+    };
+    m.position.set(0, p.h / 2, 0.0012);
     o.add(m);
   };
 
@@ -146,14 +218,35 @@ export function buildChest(ctx, page, P) {
     b.put(M.woodD, flatG(1.2, 0.15, 0.008), 0, -0.02, 0.02);
     b.put(felt, flatG(1.2, 0.004, L - 0.008), 0, FLOOR - 0.002, zc);
     // 写真を立てる溝：底の前とうしろに渡した、歯のついた細い木。写真は歯のあいだに差さる
-    const seats = pack(17 + index * 40, Math.max(items.length, 1));
-    const end = seats[seats.length - 1].x + 0.02;
-    for (const z of [-0.046, 0.046]) {
+    const slots = pack(SEED[index], items);
+    const seats = slots.filter((s) => !s.year);
+    const end = (slots.length ? slots[slots.length - 1].x : -0.5) + 0.02;
+    for (const z of items.length ? [-0.046, 0.046] : []) {
       b.put(M.walnut, flatG(end + 0.6, 0.006, 0.011), (end - 0.6) / 2, FLOOR + 0.003, MIDZ + z);
-      seats.forEach((s, i) => {
-        const nx = i + 1 < seats.length ? (s.x + seats[i + 1].x) / 2 : s.x + 0.0125;
-        b.put(M.walnut, flatG((i + 1 < seats.length ? seats[i + 1].x - s.x : 0.022) - 0.0062, 0.013, 0.011), nx, FLOOR + 0.0125, MIDZ + z);
+      slots.forEach((s, i) => {
+        const nx = i + 1 < slots.length ? (s.x + slots[i + 1].x) / 2 : s.x + 0.0125;
+        b.put(M.walnut, flatG((i + 1 < slots.length ? slots[i + 1].x - s.x : 0.022) - 0.0062, 0.013, 0.011), nx, FLOOR + 0.0125, MIDZ + z);
       });
+    }
+    // 年の仕切り：溝に差した木の板。上のふちに、こちらへ傾けた真鍮の札入れがつく
+    for (const s of slots) {
+      if (!s.year) continue;
+      b.put(M.oak, plate(0.166, 0.148, 0.0055, 0.01, 0.0015), s.x, FLOOR + 0.006 + 0.074, MIDZ - 0.015, [0, PI / 2, 0]);
+      const ly = FLOOR + 0.167;
+      const lz = MIDZ + 0.046;
+      const face = board(256, 126);
+      const write = () => face.draw((c) => {
+        c.fillStyle = '#efe3c6'; c.fillRect(0, 0, 256, 126);
+        c.fillStyle = '#3a2a20'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = `700 100px ${F_GOTHIC}`; c.fillText(s.year, 128, 67);
+      });
+      write();
+      redraws.push(write);
+      b.put(M.brass, plate(0.056, 0.03, 0.004, 0.003, 0.001), s.x, ly, lz, [-0.85, 0, 0]);
+      const tag = sheet(face.t, 0.049, 0.024, { roughness: 0.75, emissive: 0xffffff, emissiveMap: face.t, emissiveIntensity: 0.12 });
+      tag.position.set(s.x, ly + Math.sin(0.85) * 0.0026, lz + Math.cos(0.85) * 0.0026);
+      tag.rotation.x = -0.85;
+      g.add(tag);
     }
     b.build(g, { cast: true, receive: true });
     // 中の棒は、引き出しの半分だけついてくる
@@ -168,14 +261,23 @@ export function buildChest(ctx, page, P) {
     front.position.set(0, 0, DEEP + 0.012);
     front.visible = false;
     g.add(front);
-    hit(front, 'drawer', index, anchor(page, CX, y + 0.1, 0.29, 0.14, 1.03), 1.4);
+    hit(front, 'drawer', index, anchor(page, CX, y + 0.1, 0.29, 0.32, 1.03), 1.4);
     const d = { p: 0, want: 0, hold: false, cards: [], front, g, mid, y, todo: [], peek: -1, busy: () => d.cards.some((c) => c.k > 0 || c.p > 0.25) };
     drawers.push(d);
     let y0 = 0;
     let p0 = 0;
+    const HOME = -0.26;
+    const side = anchor(page, CX + HOME, y + 0.1, 0.29, 0.32, 1.03);
+    const far = Math.max(HOME, end - 0.3);
+    let sx = HOME;
+    ticks.push((t, dt) => {
+      if (d.p < 0.01) { sx = HOME; side.position.x = CX + sx; return; }
+      if (d.peek >= 0) { const q = seats[d.peek].x; sx = Math.min(far, Math.max(HOME, q - 0.2, Math.min(sx, q + 0.2))); }
+      side.position.x += (CX + sx - side.position.x) * (1 - Math.exp(-dt * 5));
+    });
     Object.assign(front.userData, {
       fit: [1.34, 0.5], steep: 0.52, nocard: true,
-      tall: { anchor: anchor(page, CX - 0.22, y + 0.1, 0.29, 0.14, 1.03), fit: [0.88, 0.5] },   // 縦長の画面では、写真の並ぶ左側へ寄る
+      tall: { anchor: side, fit: [0.72, 0.5] },   // 縦長の画面では、写真の並ぶ左側へ寄る。なぞって右へ行くと、ついていく
       poke: () => want(d, d.want ? 0 : 1),
       grab: {
         can: () => inChest() && !d.cards.some((c) => c.k > 0),
@@ -235,26 +337,26 @@ export function buildChest(ctx, page, P) {
 
     items.forEach((it, i) => {
       const seat = seats[i];
+      const pr = printOf(it);
       const x = CX + seat.x;
-      const base = v3(x, y + FLOOR + 0.006, MIDZ + Math.sin(i * 7.7 + index) * 0.0045);   // 閉じているときの、下のふち
+      const base = v3(x, y + FLOOR + 0.006, MIDZ + 0.068 - pr.w / 2 + Math.sin(i * 7.7 + index) * 0.0045);   // 閉じているときの、下のふち。前の端をそろえる
       const o = new THREE.Group();
       page.add(o);
-      const back = new THREE.Mesh(backG, M.paper);
-      back.position.set(0, PH / 2, 0);
-      back.castShadow = true;
+      const back = new THREE.Mesh(backG(pr), M.paper);
+      back.position.set(0, pr.h / 2, 0);
       o.add(back);
-      d.todo.push(() => paintCard(o, it));
-      const bx = new THREE.Mesh(flatG(PW + 0.01, PH, 0.005), M.dark);
-      bx.position.set(0, PH / 2, 0);
+      d.todo.push(() => paintCard(o, it, pr));
+      const bx = new THREE.Mesh(flatG(pr.w + 0.01, pr.h, 0.005), M.dark);
+      bx.position.set(0, pr.h / 2, 0);
       bx.visible = false;
       o.add(bx);
       const c = { k: 0, p: 0, pull: 0, pulled: 0, o, bx };
       const to = v3(CX + (x - CX) * 0.6, y + 0.36, 0.66);
       hit(bx, 'photo', first + i, anchor(page, to.x, to.y, to.z, 0, TILT), 0.3);
       let hov = false;
-      Object.assign(bx.userData, { fit: [PW * 1.9, PH * 1.34], nocard: true, via: front, grab: { ...comb, can: () => ready() && c.k === 0 && state.sel !== bx } });
+      Object.assign(bx.userData, { fit: [pr.w * 1.6, Math.max(pr.h * 1.34, PH * 1.2)], nocard: true, via: front, grab: { ...comb, can: () => ready() && c.k === 0 && state.sel !== bx } });
       d.cards.push(c);
-      const px = Math.max(-0.53, seat.x);     // 浮いてこちらを向いたときの、横の位置（端の板に当たらない）
+      const px = Math.min(0.598 - pr.w / 2, Math.max(-0.598 + pr.w / 2, seat.x));     // 浮いてこちらを向いたときの、横の位置（端の板に当たらない）
       ticks.push((t, dt) => {
         const on = state.sel === bx;
         if (!!bx.userData.hover !== hov) { hov = !!bx.userData.hover; if (d.peek >= 0) lift1(-1); }   // マウスで指しなおしたら、そちらに従う
@@ -266,11 +368,15 @@ export function buildChest(ctx, page, P) {
         c.pulled += (c.pull - c.pulled) * Math.min(1, dt * 18);
         if (on && p0 < 0.02 && c.p > 0) sfx('sleeve');
         if (k0 > 0 && c.k === 0) sfx('paper');
+        if (on && sharp !== o && o.userData.sharp && o.userData.sharp(true)) { if (sharp) sharp.userData.sharp(false); sharp = o; }
+        if (sharp === o && c.p === 0) { o.userData.sharp(false); sharp = null; }
         o.visible = d.p > 0.01;
         if (!o.visible) return;
+        back.castShadow = c.p > 0;        // 影を落とすのは、列から抜けた一枚だけ
         const u = sm(c.p, 0, 0.72);       // まっすぐ上へ抜ける
         const w = sm(c.p, 0.5, 1);        // こちらを向く
         const e = sm(c.k, 0, 1);          // 手元へ
+        if (o.userData.shade) o.userData.shade(0.72 + 0.28 * w);
         const bob = on ? Math.sin(t * 1.2) * 0.002 * e : 0;
         const rise = u * (PH + 0.012) + w * 0.016 + c.pulled;
         const ax = base.x - Math.sin(seat.lean) * rise * (1 - w) + (CX + px - base.x) * w;
@@ -278,8 +384,8 @@ export function buildChest(ctx, page, P) {
         const az = base.z + d.p * S + w * 0.052;
         o.position.set(
           ax + (to.x - ax) * e,
-          ay + (to.y - (PH / 2) * Math.cos(TILT) - ay) * e + bob,
-          az + (to.z + (PH / 2) * Math.sin(TILT) - az) * e,
+          ay + (to.y - (pr.h / 2) * Math.cos(TILT) - ay) * e + bob,
+          az + (to.z + (pr.h / 2) * Math.sin(TILT) - az) * e,
         );
         filed(qa, seat.lean);
         if (w > 0) qa.slerp(PEEK, w);

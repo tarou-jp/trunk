@@ -2,6 +2,8 @@
 // 中身はすべてここ。書き換えるとトランクに反映されます。
 // ─────────────────────────────────────────
 
+import { PHOTOS } from './photos.js';
+
 export const CONTENT = {
   // 名前。
   // name は荷札・手紙・ページの題名に、initials はふたの表の金文字と、宇宙服の胸の記章に入ります。
@@ -13,15 +15,12 @@ export const CONTENT = {
     skills: ['TypeScript', 'Swift', 'Java', 'Python', 'GCP', 'AWS'],
   },
 
-  // 旅先 1 つ = トランクの背中のステッカー 1 枚（8 枚まで）
-  // photos: photos フォルダに画像を置いて 'photos/onomichi-1.jpg' のように書く。
-  //   1 枚目がステッカーの絵になります。引き出しに入れる写真は、下の album に書く。
-  // scenery は写真がまだ無いときに描く絵: 'sea' / 'mountain' / 'snow' / 'city' / 'field' / 'hilltower'
+  // 旅先 1 つ = トランクの背中のステッカー 1 枚。art は stickers.js に描いてある絵の名前
   trips: [
-    { name: 'フィリピン', date: '2007', scenery: 'sea', photos: [] },
-    { name: '京都', date: '', scenery: 'mountain', photos: [] },
-    { name: '北海道', date: '', scenery: 'snow', photos: [] },
-    { name: '韓国', date: '2025', scenery: 'hilltower', photos: [] },
+    { name: 'ソウル', art: 'seoul', photos: [] },
+    { name: '京都', art: 'kyoto', photos: [] },
+    { name: 'つくば', art: 'tsukuba', photos: [] },
+    { name: '北海道', art: 'hokkaido', photos: [] },
   ],
 
   // 行ったことがある日本の場所。ふたの裏の日本地図で、その都道府県に色がつきます（ピンは、下の favorite の 1 か所だけ）。
@@ -30,8 +29,8 @@ export const CONTENT = {
     '北海道', '福島', '茨城', '千葉', '東京', '神奈川', '山梨', '長野', '静岡', '愛知', '三重', '滋賀', '京都', '大阪', '兵庫',
   ],
 
-  // 地図に貼る写真は、お気に入りの 1 か所だけ。photo に 'photos/onomichi-1.jpg' のように書く。
-  // place は visited に書いた名前。scenery は写真がまだ無いときに描く絵
+  // 地図に貼る写真は 1 枚だけ。photos.js の中の、pin が付いていて、場所が上の visited にある写真から、開くたびに 1 枚選ばれて、
+  // そこにピンが立つ。一枚も無いときは、ここに書いた場所に見本の絵を貼る
   favorite: { place: '京都', photo: '', scenery: 'mountain' },
 
   // 行ったことがある国 1 つ = パスポートのスタンプ 1 個（16 個まで）。en は大きく押される英語の国名
@@ -40,14 +39,10 @@ export const CONTENT = {
     { name: '韓国', en: 'KOREA', city: '', date: '2025' },
   ],
 
-  // ふたの裏の引き出しに入る写真。上の段と下の段に、20 枚ずつまで。photos フォルダに画像を置いて、
-  //   'photos/a.jpg'　または　{ photo: 'photos/a.jpg', name: '尾道', date: '2025.05' }（写真の下に手書きされます）
-  // のように書く。左から順に並び、足りないぶんは空いたままになります。
-  // どちらの段も空のあいだは、見本の絵が 20 枚ずつ入ります。
-  album: [
-    [],   // 上の段
-    [],   // 下の段
-  ],
+  // ふたの裏の引き出しに入る写真。photos.js の中から、古い順に、上の段がいっぱいになるまで入り、残りが下の段に入る。
+  // 二段でも入りきらない枚数になったら、開くたびに違う顔ぶれが選ばれる。
+  // 一枚も無いあいだは、見本の絵が入る
+  album: PHOTOS,
 
   // 作品 1 つ = 二階の仕事部屋に置いてある物 1 つ（3 つまで）。寄ってから、つかんで回せて、もう一度押すと動きます。
   // object は置いてある物の形: 'rapper'（マイクを持ったロボット）/ 'gallery'（小さな美術館）/ 'button'（白いボタンと基板）（works.js）。

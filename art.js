@@ -762,80 +762,6 @@ export function paintMetal(base, seed = 1) {
 
 const seedOf = (trip) => trip.seed ?? trip.name.length * 97 + (trip.date || '').length * 13 + trip.name.charCodeAt(0);
 
-function shapePath(g, kind, cx, cy, r) {
-  g.beginPath();
-  if (kind === 'circle') g.arc(cx, cy, r, 0, Math.PI * 2);
-  else if (kind === 'oval') g.ellipse(cx, cy, r, r * 0.76, 0, 0, Math.PI * 2);
-  else if (kind === 'shield') {
-    g.moveTo(cx - r * 0.84, cy - r * 0.92);
-    g.lineTo(cx + r * 0.84, cy - r * 0.92);
-    g.lineTo(cx + r * 0.84, cy + r * 0.2);
-    g.quadraticCurveTo(cx + r * 0.8, cy + r * 0.82, cx, cy + r);
-    g.quadraticCurveTo(cx - r * 0.8, cy + r * 0.82, cx - r * 0.84, cy + r * 0.2);
-    g.closePath();
-  } else if (kind === 'hex') {
-    for (let i = 0; i < 6; i++) {
-      const a = Math.PI / 6 + (i * Math.PI) / 3;
-      g[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-    }
-    g.closePath();
-  } else g.roundRect(cx - r * 0.94, cy - r * 0.74, r * 1.88, r * 1.48, r * 0.12);
-}
-export const STICKER_SHAPES = ['circle', 'rect', 'shield', 'oval', 'hex'];
-
-// 旅先のステッカー。写真があればそれを、無ければ旅先の絵を、形に切り抜いて貼る
-export function paintSticker(g, w, h, trip, img, kind) {
-  g.clearRect(0, 0, w, h);
-  const cx = w / 2;
-  const cy = h / 2;
-  const r = w * 0.47;
-  g.fillStyle = '#f4ecda';
-  shapePath(g, kind, cx, cy, r);
-  g.fill();
-  g.save();
-  shapePath(g, kind, cx, cy, r * 0.925);
-  g.clip();
-  if (img) cover(g, img, 0, 0, w, h);
-  else (ART[trip.scenery] || ART.field)(g, w, h, mulberry(seedOf(trip)));
-  // 地名の帯
-  const by = cy + r * (kind === 'rect' || kind === 'oval' ? 0.2 : 0.26);
-  const bh = r * 0.4;
-  g.fillStyle = '#f4ecda';
-  g.fillRect(0, by, w, bh);
-  g.fillStyle = '#c23b2a';
-  g.fillRect(0, by + bh, w, r * 0.045);
-  g.fillRect(0, by - r * 0.045, w, r * 0.045);
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = '#1a2440';
-  fit(g, trip.name, r * 1.25, bh * 0.74, F_GOTHIC, 900);
-  g.fillText(trip.name, cx, by + bh * 0.54);
-  if (trip.date) {
-    g.font = `400 ${r * 0.13}px ${F_DOT}`;
-    const tw = g.measureText(trip.date).width + r * 0.14;
-    g.fillStyle = 'rgba(16,22,44,0.82)';
-    g.beginPath();
-    g.roundRect(cx - tw / 2, cy - r * 0.7, tw, r * 0.2, r * 0.1);
-    g.fill();
-    g.fillStyle = '#f4ecda';
-    g.fillText(trip.date, cx, cy - r * 0.59);
-  }
-  // 擦れ
-  const rr = mulberry(seedOf(trip) + 5);
-  g.strokeStyle = 'rgba(244,236,218,0.35)';
-  for (let i = 0; i < 26; i++) {
-    g.lineWidth = 0.6 + rr() * 1.6;
-    const x = rr() * w;
-    const y = rr() * h;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + (rr() - 0.5) * 60, y + (rr() - 0.5) * 16);
-    g.stroke();
-  }
-  g.restore();
-  g.textAlign = 'left';
-}
-
 // 文字のない、飾りのステッカー
 export function paintDeco(g, s, kind) {
   g.clearRect(0, 0, s, s);
@@ -947,22 +873,34 @@ export function paintTag(g, w, h, owner, contact) {
   g.textAlign = 'left';
 }
 
-// ふたの裏にテープで留めた写真
-export function paintPolaroid(g, w, h, trip, img) {
+// 写真の台紙の大きさ。写真は切り抜かず、縦横の比（r = 幅÷高さ）のまま、W×H に収まるいちばん大きな形にする
+// m はまわりの白いふち、foot は下のふち（字を書くなら広くとる）
+export function printSize(r, W, H, m, foot = m) {
+  const ih = Math.min(H - m - foot, (W - m * 2) / r);
+  return { w: ih * r + m * 2, h: ih + m + foot, m, foot };
+}
+
+// 白いふちの写真。p は printSize の答え
+export function paintPolaroid(g, w, h, trip, img, p) {
   g.fillStyle = '#f3efe6';
   g.fillRect(0, 0, w, h);
-  const m = w * 0.07;
+  const s = w / p.w;
+  const m = p.m * s;
+  const foot = p.foot * s;
+  const iw = w - m * 2;
+  const ih = h - m - foot;
   g.save();
-  g.beginPath(); g.rect(m, m, w - m * 2, w - m * 2); g.clip();
+  g.beginPath(); g.rect(m, m, iw, ih); g.clip();
   g.translate(m, m);
-  if (img) cover(g, img, 0, 0, w - m * 2, w - m * 2);
-  else (ART[trip.scenery] || ART.field)(g, w - m * 2, w - m * 2, mulberry(seedOf(trip)));
+  if (img) cover(g, img, 0, 0, iw, ih);
+  else (ART[trip.scenery] || ART.field)(g, iw, ih, mulberry(seedOf(trip)));
   g.restore();
+  if (!trip.name) return;
   g.fillStyle = '#3a3a48';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  fit(g, trip.name, w * 0.8, (h - w) * 0.62, F_HAND, 400);
-  g.fillText(trip.name, w / 2, w + (h - w) * 0.42);
+  fit(g, trip.name, w * 0.8, foot * 0.72, F_HAND, 400);
+  g.fillText(trip.name, w / 2, h - foot * 0.52);
   g.textAlign = 'left';
 }
 

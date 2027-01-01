@@ -427,6 +427,13 @@ function buildRecords(ctx) {
       }
     },
     toggle() { if (this.want >= 0) this.play = !this.play; },
+    // 曲が終わった：腕が戻り、盤は自分の表紙へ帰る
+    finish() {
+      const r = recs[this.want];
+      this.want = -1;
+      this.play = false;
+      if (r && r.st === 'on') r.st = 'in';
+    },
     // 皿に載せて、針を降ろす
     put(i, p = 0) {
       recs.forEach((q) => { if (q.st === 'on') q.st = 'in'; });
