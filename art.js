@@ -372,6 +372,33 @@ const ART = {
       g.fill();
     }
   },
+  // 町の上の丘に立つ塔
+  hilltower(g, w, h, r) {
+    sky(g, w, h, [[0, '#16204a'], [0.5, '#7a3f74'], [0.8, '#f08a68'], [1, '#ffc98a']]);
+    g.fillStyle = '#3c2350';
+    g.beginPath(); g.moveTo(0, h * 0.78); g.quadraticCurveTo(w * 0.45, h * 0.66, w * 0.69, h * 0.5); g.quadraticCurveTo(w * 0.85, h * 0.6, w, h * 0.64); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+    const x = w * 0.69;
+    const u = h * 0.01;
+    g.save();
+    g.translate(0, h * 0.07);
+    g.fillStyle = '#1a1030';
+    g.beginPath(); g.moveTo(x - u * 1.7, h * 0.6); g.lineTo(x - u, h * 0.36); g.lineTo(x + u, h * 0.36); g.lineTo(x + u * 1.7, h * 0.6); g.fill();
+    g.beginPath(); g.moveTo(x - u * 2, h * 0.37); g.lineTo(x - u * 4.2, h * 0.33); g.lineTo(x - u * 4.2, h * 0.3); g.lineTo(x - u * 3.2, h * 0.28); g.lineTo(x + u * 3.2, h * 0.28); g.lineTo(x + u * 4.2, h * 0.3); g.lineTo(x + u * 4.2, h * 0.33); g.lineTo(x + u * 2, h * 0.37); g.fill();
+    g.fillRect(x - u * 1.5, h * 0.24, u * 3, h * 0.05);
+    g.fillRect(x - u * 0.45, h * 0.1, u * 0.9, h * 0.15);
+    g.fillStyle = '#ffd98a';
+    g.fillRect(x - u * 3.9, h * 0.308, u * 7.8, u * 1.1);
+    g.restore();
+    for (let i = 0; i < 26; i++) {
+      const bx = r() * w;
+      const bw = w * (0.05 + r() * 0.06);
+      const bh = h * (0.06 + r() * 0.14);
+      g.fillStyle = i % 2 ? '#150a25' : '#22143a';
+      g.fillRect(bx - bw / 2, h * 0.95 - bh, bw, bh + h * 0.05);
+      g.fillStyle = 'rgba(255,206,120,0.85)';
+      for (let k = 0; k < 7; k++) if (r() < 0.55) g.fillRect(bx - bw * 0.35 + (k % 3) * bw * 0.27, h * 0.95 - bh + h * 0.012 + Math.floor(k / 3) * h * 0.026, bw * 0.12, h * 0.011);
+    }
+  },
   city(g, w, h, r) {
     sky(g, w, h, [[0, '#170a2c'], [0.45, '#6f1d59'], [0.75, '#e85d6a'], [1, '#ffb27a']]);
     const tower = (cx, base, s, color) => {

@@ -5,6 +5,7 @@
 //   半分より隠れる角度や、ほかの部屋にいるあいだは止めて待ち、また見えたら続きから流す。
 
 const HOST = 'https://www.youtube-nocookie.com';
+const VOLUME = 60;   // 予告編の音量（100 がそのまま）。iPhone と iPad は、サイトからは変えられない決まり
 
 // 幅 w・高さ h の板を、四隅 q（左上・右上・右下・左下、px）へ写す
 function warp(w, h, q) {
@@ -45,6 +46,7 @@ export function createCinema() {
   let L = 0;
   let pos = 0;
   let len = 0;
+  let quiet = false;    // 見ている人が、プレーヤーで音を消した
 
   const say = (func, ...args) => { if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), HOST); };
   const paint = () => host.classList.toggle('open', want && run && shown);
@@ -53,7 +55,7 @@ export function createCinema() {
     since = performance.now();
     clearTimeout(hush);
     hush = 0;
-    say('unMute');
+    if (!quiet) say('unMute');   // 自分で消した音は、また映ったときも消したまま
     say('playVideo');
   };
 
@@ -62,12 +64,18 @@ export function createCinema() {
     let d;
     try { d = JSON.parse(e.data); } catch (err) { return; }
     if (d.event === 'onReady' || d.event === 'initialDelivery') {
-      if (!ready) { ready = true; if (want && run) play(); }
+      // 音量は最初に一度だけ。あとは、見ている人がプレーヤーで変えた大きさのまま
+      if (!ready) { ready = true; say('setVolume', VOLUME); if (want && run) play(); }
     }
     const s = d.event === 'onStateChange' ? d.info : d.event === 'infoDelivery' && d.info ? d.info.playerState : undefined;
     if (d.event === 'infoDelivery' && d.info) {
       if (typeof d.info.currentTime === 'number') pos = d.info.currentTime;
       if (typeof d.info.duration === 'number') len = d.info.duration;
+      // 回しはじめは、許しをもらうために消した音の知らせが遅れて届くので、少し待ってから見る
+      if (want && run && performance.now() - since > 800) {
+        if (typeof d.info.muted === 'boolean') quiet = d.info.muted;
+        if (d.info.volume === 0) quiet = true;
+      }
     }
     // 許しをもらうだけの一瞬のはずが、広告などで回りつづけているとき：音は消したまま、止まるまで止める
     if (!(want && run) && !hush && (s === 1 || s === 3)) say('pauseVideo');
@@ -87,6 +95,7 @@ export function createCinema() {
     get rolling() { return run; },
     get showing() { return host.classList.contains('open'); },
     get live() { return want && state === 1; },
+    get loud() { return want && run && !held && !quiet; },   // 予告編の音が出ている（止めた、音を消した、隠れて待っているあいだは false）
     // 部屋に入ったら、先に呼び出しておく（まだ流さない）
     prep(first) {
       if (f || !first) return;
@@ -117,7 +126,7 @@ export function createCinema() {
       c.prep(next);
       f.title = `${title} 予告編`;
       want = true;
-      held = shown = run = false;
+      held = shown = run = quiet = false;
       pos = len = 0;
       if (id !== next) { id = next; say('loadVideoById', next); } else say('seekTo', 0, true);
       play();

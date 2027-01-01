@@ -157,6 +157,7 @@ a { color: inherit; }
   }
   .card.open { transform: none; }
   .card h2 { font-size: 25px; }
+  .card img.shot { max-height: 132px; object-fit: cover; object-position: top; }   /* 文が隠れないように */
   .radio { left: 12px; right: 12px; bottom: 12px; width: auto; }
   /* 本や写真のカードが出ているあいだは、いちばん上へ */
   .radio.up { transform: translateY(calc(104px - 100dvh)); }

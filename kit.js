@@ -151,24 +151,42 @@ export function worldUV(geo, size) {
 export class Bag {
   constructor() { this.m = new Map(); }
   put(material, geo, x = 0, y = 0, z = 0, rot = null, scale = null) {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    // 頂点の使いまわし（index）は残す。ばらすと、計算する点が三〜五倍に増える
+    const g = geo.clone();
+    if (!g.index) {
+      const n = g.attributes.position.count;
+      const ix = new Uint32Array(n);
+      for (let i = 0; i < n; i++) ix[i] = i;
+      g.setIndex(new THREE.BufferAttribute(ix, 1));
+    }
+    g.clearGroups();
     if (scale) g.scale(scale[0], scale[1], scale[2]);
-    if (rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rot[0], rot[1], rot[2])));
+    if (rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rot[0], rot[1], rot[2], rot[3] || 'XYZ')));
     g.translate(x, y, z);
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
     if (!this.m.has(material)) this.m.set(material, []);
     this.m.get(material).push(g);
     return this;
   }
-  build(parent, { cast = true, receive = true } = {}) {
+  // inner（入れ物と、中かどうかの見分け方）を渡すと、中に収まる部品だけを別にまとめる
+  build(parent, { cast = true, receive = true, inner = null } = {}) {
     const out = [];
+    const jobs = [];
     for (const [material, list] of this.m) {
+      if (!inner) { jobs.push([material, list, parent]); continue; }
+      const is = list.map((g) => { g.computeBoundingBox(); return inner.has(g.boundingBox); });
+      const a = list.filter((_, i) => !is[i]);
+      const b = list.filter((_, i) => is[i]);
+      if (a.length) jobs.push([material, a, parent]);
+      if (b.length) jobs.push([material, b, inner.group]);
+    }
+    for (const [material, list, home] of jobs) {
       const geo = mergeGeometries(list, false);
       if (material.userData.uv) worldUV(geo, material.userData.uv);
       const mesh = new THREE.Mesh(geo, material);
       mesh.castShadow = cast;
       mesh.receiveShadow = receive;
-      parent.add(mesh);
+      home.add(mesh);
       out.push(mesh);
     }
     this.m.clear();

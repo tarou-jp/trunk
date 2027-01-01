@@ -33,20 +33,32 @@ const LAND = PREFS.map(([name, , , , rings]) => ({
   }).filter((r) => r[0][0] >= 30 || (r[0][0] < 28.8 && r[0][1] < 130.6)),
 }));
 
-// 書いてある行き先を、場所に直す。都道府県の名前か、県庁のある町の名前ならそのまま。ほかの町は { name, at: [緯度, 経度] }
+// 県のまんなか（いちばん大きな島の、面積の中心）
+function middle(name) {
+  let best = null;
+  for (const r of LAND.find((l) => l.name === name).rings) {
+    let a = 0;
+    let la = 0;
+    let lo = 0;
+    r.forEach((p, i) => { const q = r[(i + 1) % r.length]; const k = p[1] * q[0] - q[1] * p[0]; a += k; la += (p[0] + q[0]) * k; lo += (p[1] + q[1]) * k; });
+    if (!best || Math.abs(a) > best.a) best = { a: Math.abs(a), lat: la / (3 * a), lon: lo / (3 * a) };
+  }
+  return best;
+}
+
+// 書いてある行き先を、場所に直す。都道府県の名前なら県のまんなか、県庁のある町の名前ならその町。ほかの町は { name, at: [緯度, 経度] }
 export function placesOf(list) {
   const out = [];
   for (const e of list || []) {
     if (e && typeof e === 'object') { if (e.at) out.push({ name: e.name || '', lat: e.at[0], lon: e.at[1] }); continue; }
     const s = String(e).trim();
     const p = PREFS.find(([n, c]) => s === n || s === c || s === `${c}市` || [`${n}県`, `${n}府`, `${n}都`].includes(s));
-    if (p) out.push({ name: s, lat: p[2], lon: p[3], pref: p[0] });
+    if (p && s !== `${p[1]}市` && (s === p[0] || s !== p[1])) { const m = middle(p[0]); out.push({ name: s, lat: m.lat, lon: m.lon, pref: p[0] }); }
+    else if (p) out.push({ name: s, lat: p[2], lon: p[3], pref: p[0] });
     else console.warn(`行き先「${s}」の場所が分かりません。{ name: '${s}', at: [緯度, 経度] } と書いてください`);
   }
   return out.filter((p, i) => out.findIndex((q) => Math.hypot(q.lat - p.lat, q.lon - p.lon) < 0.03) === i);   // 同じ場所は一度だけ
 }
-// ピンの頭の大きさ。数が増えたら小さくする
-const headOf = (n) => (n > 24 ? 0.0056 : n > 9 ? 0.0068 : 0.0098);
 
 function paintJapan(g, w, h, places) {
   const S = w / MW;
@@ -121,49 +133,6 @@ function paintJapan(g, w, h, places) {
   g.strokeStyle = 'rgba(90,70,40,0.6)';
   g.lineWidth = w * 0.0018;
   g.strokeRect(BOX.x * S, h - (BOX.y + BOX.h) * S, BOX.w * S, BOX.h * S);
-
-  // 地名は、ピンの横に手書き。ほかのピンや地名と重ならない所を、近い順に探す。どうしても空かなければ書かない
-  const many = places.length > 9;
-  const size = w * (many ? 0.0152 : 0.0215);
-  const gap = (headOf(places.length) / MW) * w * 1.25 + size * 0.18;
-  g.font = `400 ${size}px ${F_HAND}`;
-  g.textBaseline = 'middle';
-  const dots = places.map((p) => { const [x, y] = X(p.lat, p.lon); const q = gap * 0.8; return [x - q, y - q * 1.3, x + q, y + q * 0.8]; });
-  const used = [];
-  const over = (b, u) => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1];
-  places.forEach((p, i) => {
-    const [x, y] = X(p.lat, p.lon);
-    const tw = g.measureText(p.name).width;
-    let box = null;
-    for (const far of [0, 0.7, 1.4, 2.2, 3]) {
-      const d = gap + far * size;
-      for (const a of [0, 180, 90, -90, 40, -40, 140, -140, 65, 115, -65, -115]) {
-        const c = Math.cos((a * PI) / 180);
-        const e = Math.sin((a * PI) / 180);
-        const cx = x + c * (d + tw / 2);
-        const cy = y + e * (d + size * 0.55);
-        const b = [cx - tw / 2, cy - size * 0.55, cx + tw / 2, cy + size * 0.55];
-        if (used.some((u) => over(b, u)) || dots.some((u, k) => k !== i && over(b, u))) continue;
-        box = b;
-        break;
-      }
-      if (box) break;
-    }
-    if (!box) return;
-    used.push(box);
-    const ty = (box[1] + box[3]) / 2;
-    const mx = Math.min(box[2], Math.max(box[0], x));
-    if (Math.hypot(mx - x, ty - y) > gap + size * 1.1) {   // 離れた地名には、細い引き出し線
-      g.strokeStyle = 'rgba(51,40,26,0.6)';
-      g.lineWidth = size * 0.05;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(mx, ty + (ty < y ? 1 : -1) * size * 0.45); g.stroke();
-    }
-    g.lineWidth = size * 0.28;
-    g.strokeStyle = 'rgba(244,234,208,0.85)';
-    g.strokeText(p.name, box[0], ty);
-    g.fillStyle = '#33281a';
-    g.fillText(p.name, box[0], ty);
-  });
 
   // 方位
   g.save();
@@ -415,13 +384,13 @@ export function buildTravel(ctx, page, P) {
     P.put(M.steel, rod(v3(x, y, z0), v3(x, y + 0.003, z0 + 0.02), 0.0009, 0.0013, 5));
     P.put(m, ballG(r, 14), x, y + 0.004, z0 + 0.026);
   };
-  for (const p of places) pin(M.red, ...onMap(p.lat, p.lon), 0.006, headOf(places.length));
 
-  // ── 写真は、お気に入りの一か所だけ。そこのピンから赤い糸を引いて、海の上に留める
+  // ── 行った県は色だけ。写真とピンは、お気に入りの一か所だけ。そこのピンから赤い糸を引いて、海の上に留める
   const fav = content.favorite;
   const spot = fav && (places.find((p) => p.name === fav.place) || placesOf([fav.at ? { name: fav.place, at: fav.at } : fav.place])[0]);
   if (spot) {
     const [px, py] = onMap(spot.lat, spot.lon);
+    pin(M.red, px, py, 0.006);
     const west = spot.lon < 138.4 || spot.lat > 41.2;   // 近いほうの海へ
     const x = CX - MW / 2 + (west ? 0.185 : 0.865);
     const y = CY - MH / 2 + (west ? 0.5 : 0.36);
@@ -552,7 +521,7 @@ export function buildTravel(ctx, page, P) {
     box.visible = false;
     const to = v3(0.66, 1.42, 0.42);
     hit(box, 'about', 0, anchor(page, to.x, to.y, to.z), 0.6);
-    box.userData.fit = [0.64, 0.45];
+    box.userData.fit = [ctx.lite ? 0.64 : 0.78, 0.64];   // スマホは字が読めるところまで寄る
     box.userData.nocard = true;
     let k = 0;       // ポケットから目の前まで
     let co = 0;      // 開きぐあい

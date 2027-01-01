@@ -55,7 +55,7 @@ function cardHtml(a) {
     return `
       <p class="k">${esc(w.year)} — ${esc(w.kind)}</p>
       <h2>${esc(w.title)}</h2>
-      ${w.image ? `<img src="${esc(w.image)}" alt="">` : ''}
+      ${w.image ? `<img class="shot" src="${esc(w.image)}" alt="">` : ''}
       <p>${esc(w.body)}</p>
       <ul class="tags">${w.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
       ${link ? `<a class="go" href="${esc(w.url)}" target="_blank" rel="noopener">↗</a>` : ''}`;
@@ -76,6 +76,13 @@ function cardHtml(a) {
 }
 
 async function start(step) {
+  // 音は、読み込みのあいだに組み立てておく。最初に押されたら（読み込み中でも）、すぐ鳴りだす。
+  // スマホは、指を置いたときではなく離したときに、音を出してよくなる
+  const audio = createAudio();
+  const wake = () => { audio.unlock(); audio.music.warm(CONTENT.music || []); };
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, wake, true);
+  audio.prepare();
+
   const lite = innerWidth < 720 || matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
   // 描く細かさ。スマホは画面そのものが細かい（2〜3 倍）ので、上限を高くする。塗る点の総数は、どの画面でも同じくらいに抑える
@@ -89,7 +96,8 @@ async function start(step) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;   // 影は毎コマ描き直さない（advance で間引く）
-  const SHADOW_EVERY = lite ? 3 : 2;
+  const SHADOW_EVERY = 3;
+  const SHADOW_IDLE = 5;
   let shadowN = 0;
   QUALITY.bevel = !lite;
 
@@ -145,7 +153,6 @@ async function start(step) {
 
   await step('sky');
   const sky = buildSky(scene, { lite });
-  const audio = createAudio();
   await step('trunk');
   const trunk = await buildTrunk(scene, CONTENT, { lite, audio, step });
   const hits = trunk.hits;
@@ -243,12 +250,13 @@ async function start(step) {
     fovGoal = mode === 'object' && focused.userData.fov ? Math.max(focused.userData.fov, baseFov()) : baseFov();
     if (mode === 'object') {
       const u = focused.userData;
-      u.anchor.getWorldPosition(wc);
-      u.anchor.getWorldDirection(wn);
+      const v = (portrait() && u.tall) || u;   // 縦長の画面だけの寄り方
+      v.anchor.getWorldPosition(wc);
+      v.anchor.getWorldDirection(wn);
       goal.th = Math.atan2(wn.x, wn.z);
       goal.ph = clamp(Math.acos(clamp(wn.y, -1, 1)), u.steep || 0.7, 1.9);
-      goal.r = u.fit
-        ? Math.max(u.fit[1] / 2 / tanH(), u.fit[0] / 2 / (tanH() * camera.aspect))   // 幅と高さの両方が入るところまで
+      goal.r = v.fit
+        ? Math.max(v.fit[1] / 2 / tanH(), v.fit[0] / 2 / (tanH() * camera.aspect))   // 幅と高さの両方が入るところまで
         : Math.max(u.dist / 2 / tanH(), (u.dist * 0.46) / (tanH() * camera.aspect));
       goal.tgt.copy(wc);
       if (cardOpen) {
@@ -428,13 +436,15 @@ async function start(step) {
   function pick(x, y) {
     ndc.set((x / W) * 2 - 1, -(y / H) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const f = ray.intersectObjects(pickable, false)[0];
+    const fs = ray.intersectObjects(pickable, false);
+    // マウスで写真の列をなぞるときは、浮きあがった一枚よりも、その下の列を先に見る（隣へ移れるように）
+    const f = (!ptr.touch && fs[0] && fs[0].object.userData.action && fs[0].object.userData.action.type === 'photo' && fs.find((q) => q.object.userData.strip && q.object.userData.on())) || fs[0];
     raw = f ? f.object : null;
     rawPt = f ? f.point : null;
     rawUv = f ? f.uv : null;
     if (!raw) return null;
     if (raw.userData.action) return raw;
-    return raw.userData.proxy ? raw.userData.proxy() : null;
+    return raw.userData.proxy ? raw.userData.proxy(ray.ray) : null;
   }
   let raw = null;   // いちばん手前に当たった物（押せない壁も含む）
   let rawPt = null;
@@ -454,6 +464,7 @@ async function start(step) {
   }
 
   canvas.addEventListener('pointerdown', (e) => {
+    ptr.touch = e.pointerType !== 'mouse';
     ptrs.set(e.pointerId, [e.clientX, e.clientY]);
     canvas.setPointerCapture(e.pointerId);
     if (ptrs.size === 1) {
@@ -463,7 +474,9 @@ async function start(step) {
       ptr.at = performance.now();
       orbit.vth = 0;
       const h = pick(e.clientX, e.clientY);
-      grab = canGrab(h) && raw === h ? { h, on: false } : null;   // つまめるのは、その物をじかに押したときだけ
+      const g = raw && raw.userData.strip ? raw : h;   // 写真の列は、どこに指を置いてもなぞれる
+      grab = canGrab(g) && raw === g ? { h: g, on: false } : null;   // つまめるのは、その物をじかに押したときだけ
+      if (grab && ptr.touch && g.userData.grab.down) g.userData.grab.down(ray.ray);
     } else if (ptrs.size === 2) {
       if (grab && grab.on) grab.h.userData.grab.end();
       grab = null;
@@ -473,6 +486,7 @@ async function start(step) {
     }
   });
   canvas.addEventListener('pointermove', (e) => {
+    ptr.touch = e.pointerType !== 'mouse';
     ptr.x = e.clientX;
     ptr.y = e.clientY;
     ptr.inside = true;
@@ -529,6 +543,7 @@ async function start(step) {
       grab = null;
       if (gr.on) {
         const moved = gr.h.userData.grab.end();
+        if (moved && moved.userData) gr.h = moved;   // 列をなぞって選んだ一枚
         if (moved && gr.h !== focused && mode === 'object') {   // 掛け替えた一本が、いま見ている物になる
           if (gr.h.userData.anchor !== focused.userData.anchor) trans = 1.2;
           focused = gr.h;
@@ -574,10 +589,6 @@ async function start(step) {
       }
     }
   });
-  // 音は、最初に押されてから出せる
-  const wake = () => { audio.unlock(); audio.music.warm(CONTENT.music || []); };
-  addEventListener('pointerdown', wake, true);
-  addEventListener('keydown', wake, true);
   // マウスや指で押したボタンには、選択の枠を残さない（キーボードで移動したときは残る）
   addEventListener('click', (e) => { if (e.detail > 0) e.target.closest?.('button')?.blur(); });
   $('card-close').addEventListener('click', back);
@@ -667,6 +678,7 @@ async function start(step) {
   const roll = (f) => { trunk.deck.play = false; cinema.start(f.youtube, f.title); };
   trunk.cinema.go = () => { const f = trunk.cinema.film(); if (f) roll(f); };
   const eyeAt = new THREE.Vector3();
+  let loudAt = -1e9;
   let whole = false;   // スクリーンが、どこも隠れずに見えている
   function screenQuad(c) {
     whole = false;
@@ -707,11 +719,20 @@ async function start(step) {
     setClass(radioEl, 'open', show && radio.ready);
     setClass(radioEl, 'up', cardOpen);
     jackets(dock);
-    audio.duck(radio.on || cinema.on);
+    // 曲か予告編の音が出ているあいだだけ、BGM は黙る。頭出しなどの一瞬の途切れでは戻さない
+    const now = performance.now();
+    if (radio.on || cinema.loud) loudAt = now;
+    audio.duck(now - loudAt < 350);
   }
 
   // ───────────────────────── 毎フレーム
 
+  const unroot = new THREE.Matrix4();
+  // 手で動かしているとき、視点やふたが動いているとき、触ってすぐのあいだは、なめらかに（毎秒 60 コマ）。
+  // ただ漂っているだけなら 30 コマに落として、機械を休ませる
+  let touched = 0;
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'touchmove', 'resize']) addEventListener(ev, () => { touched = performance.now(); }, { capture: true, passive: true });
+  const busy = () => t < 4 || trans > 0 || ptrs.size > 0 || Math.abs(orbit.vth) > 0.01 || trunk.moving() || performance.now() - touched < 2500;
   const clock = new THREE.Clock();
   const dirV = new THREE.Vector3();
 
@@ -770,8 +791,16 @@ async function start(step) {
       hotUi = ui;
       if (ui) canvas.style.cursor = ui.move(rawUv) ? 'pointer' : 'default';
     }
-    if (shadowN++ % SHADOW_EVERY === 0) renderer.shadowMap.needsUpdate = true;
+    // 影は間引いて描く。あいだのコマは、トランクの揺れのぶんだけ影をずらして合わせる
+    const fresh = shadowN++ % (busy() ? SHADOW_EVERY : SHADOW_IDLE) === 0;
+    trunk.root.updateMatrixWorld();
+    if (fresh) renderer.shadowMap.needsUpdate = true;
+    else {
+      unroot.copy(trunk.root.matrixWorld).invert();
+      for (const L of [moon, fill]) if (L.userData.base) L.shadow.matrix.multiplyMatrices(L.userData.base, unroot);
+    }
     composer.render(dt);
+    if (fresh) for (const L of [moon, fill]) (L.userData.base || (L.userData.base = new THREE.Matrix4())).multiplyMatrices(L.shadow.matrix, trunk.root.matrixWorld);
   }
 
   // 重い端末では解像度を下げる。裏に回って間引かれているコマ（250ms 超）は数えない
@@ -783,7 +812,7 @@ async function start(step) {
     const now = performance.now();
     const d = now - last;
     last = now;
-    if (document.hidden || t < 5 || d > 250) return;
+    if (document.hidden || t < 5 || d > 250 || !busy()) return;
     okN++;
     if (d > (lite ? 40 : 28)) slowN++;     // 省電力で 30 コマに抑えられている端末を、遅いと取り違えない
     if (okN < 60) return;
@@ -796,11 +825,16 @@ async function start(step) {
   }
   let dbgCam = null;
   let frozen = false;   // 動作確認用：時間を手で進めるあいだ、自動では進めない
-  function frame() {
+  let due = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    // 120 コマの画面でも 60 まで。画面の刻みとずれても落とさないよう、少しゆるめに見る
+    const gap = busy() ? 1000 / 60 : 1000 / 30;
+    if (now < due - 4) return;
+    due = Math.max(due + gap, now + gap * 0.5);
     govern();
     const dt = Math.min(clock.getDelta(), 0.25);
     if (!frozen) advance(dt);
-    requestAnimationFrame(frame);
   }
   // 描き方の準備（シェーダーの組み立て）を、見せる前に済ませる
   await step('compile');
@@ -881,12 +915,12 @@ async function step(name) {
 }
 
 async function open() {
-  await step('fonts');
-  // ステッカーや荷札の文字のために、先にフォントを待つ。遅い回線では待ちきらずに進む
-  const inTime = await Promise.race([fontsReady, new Promise((r) => setTimeout(() => r(false), 2500))]);
+  // ステッカーや荷札の文字のために、トランクを作る前にフォントを待つ（空は、待つあいだに作る）。遅い回線では待ちきらずに進む
+  const fonts = Promise.race([fontsReady, new Promise((r) => setTimeout(() => r(false), 2500))]);
+  let inTime = true;
   let app = null;
   try {
-    app = await start(step);
+    app = await start(async (name) => { if (name === 'trunk') inTime = await fonts; await step(name); });
   } catch (err) {
     console.warn('3D を表示できませんでした:', err);
     document.body.classList.add('no-3d');

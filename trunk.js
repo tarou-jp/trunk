@@ -922,8 +922,50 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
   await step('man');
   buildMan(ctx);
 
-  B.build(body, { cast: true, receive: true });
-  D.build(door, { cast: true, receive: true });
+  // 閉じているあいだは外から見えない物（部屋とふたの裏）を、別の入れ物に分けておく。閉じたら描かない
+  const insides = [
+    [body, B, new THREE.Box3(v3(IX0 - 0.012, SH + 0.0115, zb - 0.002), v3(IX1 + 0.012, HT - SH - 0.0115, zf + 0.02))],     // 床と天井の板は、底の穴と屋根の出口から見えるので残す
+    [door, D, new THREE.Box3(v3(SH - 0.002, SH - 0.002, -0.06), v3(W - SH + 0.002, HT - SH + 0.002, DD - SH + 0.002))],
+  ];
+  // 閉じていても中がのぞける所。ここに掛かる物は、いつも描く：底のハッチ、屋根の出口
+  const holes = [
+    new THREE.Box3(v3(TRAP.x0 - 0.05, 0, TRAP.z0 - 0.05), v3(TRAP.x1 + 0.05, SH + 0.09, TRAP.z1 + 0.05)),
+    new THREE.Box3(v3(HATCH.x0 - 0.05, HT - SH - 0.09, zb), v3(HATCH.x1 + 0.05, HT, zb + HATCH.dz1 + 0.05)),
+  ];
+  const hidden = [];
+  {
+    root.updateMatrixWorld(true);
+    const bb = new THREE.Box3();
+    const inv = new THREE.Matrix4();
+    const bin = (parent) => {
+      const group = new THREE.Group();
+      // 描かないあいだは、位置の計算もしない
+      const calc = group.updateMatrixWorld;
+      group.updateMatrixWorld = function up(force) { if (this.visible) calc.call(this, force); };
+      hidden.push(group);
+      return group;
+    };
+    for (const [home, bag, room] of insides) {
+      inv.copy(home.matrixWorld).invert();
+      const has = (b) => room.containsBox(b) && !(home === body && holes.some((h) => h.intersectsBox(b)));
+      // まるごと中にある物は入れ物へ。ふたの裏は、灯りの付いた組の中身も見て分ける
+      const sort = (parent, depth) => {
+        const group = bin(parent);
+        for (const o of [...parent.children]) {
+          let lit = false;
+          o.traverse((q) => { if (q.isLight) lit = true; });
+          bb.setFromObject(o);
+          if (bb.isEmpty() || o.isLight || o.userData.roams) continue;     // roams：中と外を行き来する物（宇宙服の人）
+          if (!lit && has(bb.applyMatrix4(inv))) group.add(o);     // 灯りは分けない。数が変わると、描き方の組み立て直しになって引っかかる
+          else if (home === door && o.type === 'Group' && o.children.length > 1 && depth < 2) sort(o, depth + 1);
+        }
+        if (depth === 0) bag.build(parent, { cast: true, receive: true, inner: { group, has } });
+        if (group.children.length) parent.add(group);
+      };
+      sort(home, 0);
+    }
+  }
+  let drawn = 0;   // 最初の何コマかは中も描いて、絵や形を先に機械へ送っておく（開けた瞬間に引っかからない）
 
   // 鋲と縫い目は、同じ形をまとめて置く
   const m4 = new THREE.Matrix4();
@@ -1002,6 +1044,9 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
     root.rotation.x = Math.sin(t * 0.37 + 1) * 0.01 * sway;
     for (const h of hits) h.userData.hot += ((h.userData.hover ? 1 : 0) - h.userData.hot) * Math.min(1, dt * 8);
     for (const f of ticks) f(t, dt);
+    const show = drawn < 3 || state.k > 0 || !!state.want || ctx.hatch.lid > 0.001 || ctx.roof.k > 0;
+    if (drawn < 3) drawn++;
+    for (const g of hidden) g.visible = show;
   }
   update(0, 0);
 
@@ -1018,6 +1063,7 @@ export async function buildTrunk(scene, content, { lite = false, audio = null, s
       else sfx('close');
     },
     isOpen: () => state.want === 1,
+    moving: () => state.k > 0 && state.k < 1,   // ふたが動いている途中
     powered: () => state.power !== false,
     opened: () => state.opened,
     get deck() { return state.deck; },

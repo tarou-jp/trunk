@@ -10,38 +10,34 @@ export const CONTENT = {
     name: 'tarou jp',
     initials: ['H', 'I'],
     // skills 1 つ = ふたの裏の革細工の道具 1 本（8 つまで）。名前が布の札になります
-    skills: ['TypeScript', 'React', 'Node.js', 'Go', 'AWS', 'Three.js'],
+    skills: ['TypeScript', 'Swift', 'Java', 'Python', 'GCP', 'AWS'],
   },
 
   // 旅先 1 つ = トランクの背中のステッカー 1 枚（8 枚まで）
   // photos: photos フォルダに画像を置いて 'photos/onomichi-1.jpg' のように書く。
   //   1 枚目がステッカーの絵になります。引き出しに入れる写真は、下の album に書く。
-  // scenery は写真がまだ無いときに描く絵: 'sea' / 'mountain' / 'snow' / 'city' / 'field'
+  // scenery は写真がまだ無いときに描く絵: 'sea' / 'mountain' / 'snow' / 'city' / 'field' / 'hilltower'
   trips: [
-    { name: '尾道', date: '2025.05', scenery: 'sea', photos: [] },
-    { name: '京都', date: '2024.11', scenery: 'mountain', photos: [] },
-    { name: '札幌', date: '2024.02', scenery: 'snow', photos: [] },
-    { name: '台北', date: '2023.09', scenery: 'city', photos: [] },
+    { name: 'フィリピン', date: '2007', scenery: 'sea', photos: [] },
+    { name: '京都', date: '', scenery: 'mountain', photos: [] },
+    { name: '北海道', date: '', scenery: 'snow', photos: [] },
+    { name: '韓国', date: '2025', scenery: 'hilltower', photos: [] },
   ],
 
-  // 行ったことがある日本の場所。ふたの裏の日本地図にピンが刺さり、その都道府県に色がつきます。
-  // 都道府県の名前か、県庁のある町の名前なら、名前だけで書けます。ほかの町は { name, at: [緯度, 経度] }
+  // 行ったことがある日本の場所。ふたの裏の日本地図で、その都道府県に色がつきます（ピンは、下の favorite の 1 か所だけ）。
+  // 都道府県か、県庁のある町の名前なら、名前だけで書けます。ほかの町は { name, at: [緯度, 経度] }
   visited: [
-    { name: '尾道', at: [34.41, 133.2] },
-    '京都',
-    '札幌',
+    '北海道', '福島', '茨城', '千葉', '東京', '神奈川', '山梨', '長野', '静岡', '愛知', '三重', '滋賀', '京都', '大阪', '兵庫',
   ],
 
   // 地図に貼る写真は、お気に入りの 1 か所だけ。photo に 'photos/onomichi-1.jpg' のように書く。
   // place は visited に書いた名前。scenery は写真がまだ無いときに描く絵
-  favorite: { place: '尾道', photo: '', scenery: 'sea' },
+  favorite: { place: '京都', photo: '', scenery: 'mountain' },
 
   // 行ったことがある国 1 つ = パスポートのスタンプ 1 個（16 個まで）。en は大きく押される英語の国名
   countries: [
-    { name: '台湾', en: 'TAIWAN', city: 'TAIPEI', date: '2023.09' },
-    { name: '見本', en: 'SAMPLE A', city: 'CITY', date: '2022.05' },
-    { name: '見本', en: 'SAMPLE B', city: 'CITY', date: '2019.12' },
-    { name: '見本', en: 'SAMPLE C', city: 'CITY', date: '2018.03' },
+    { name: 'フィリピン', en: 'PHILIPPINES', city: '', date: '2007' },
+    { name: '韓国', en: 'KOREA', city: '', date: '2025' },
   ],
 
   // ふたの裏の引き出しに入る写真。上の段と下の段に、20 枚ずつまで。photos フォルダに画像を置いて、
@@ -53,13 +49,22 @@ export const CONTENT = {
     [],   // 下の段
   ],
 
-  // 作品 1 つ = 二階の仕事部屋に並ぶ発明品 1 つ（4 つまで）。押すと浮きあがって回ります。
-  // image を書くと（'works/one.png' など）カードにその画像が出ます。
-  // colors は発明品の色と、光の色
+  // 作品 1 つ = 二階の仕事部屋に置いてある物 1 つ（3 つまで）。寄ってから、つかんで回せて、もう一度押すと動きます。
+  // object は置いてある物の形: 'rapper'（マイクを持ったロボット）/ 'gallery'（小さな美術館）/ 'button'（白いボタンと基板）（works.js）。
+  // image は、カードに出る画像
   works: [
-    { title: 'Untitled One', year: '2026', kind: 'Web', body: 'ここに作品の説明。', tags: ['TypeScript', 'React', 'WebGL'], url: '#', image: '', colors: ['#e8503a', '#ffd166'] },
-    { title: 'Untitled Two', year: '2025', kind: 'Backend', body: 'ここに作品の説明。', tags: ['Go', 'PostgreSQL'], url: '#', image: '', colors: ['#2f7f78', '#7fd0ff'] },
-    { title: 'Untitled Three', year: '2024', kind: 'Tool', body: 'ここに作品の説明。', tags: ['Rust'], url: '#', image: '', colors: ['#e0a52a', '#fff0b0'] },
+    {
+      object: 'rapper', title: 'CVERSE', year: '2024', kind: 'App', url: 'https://gosh-hiphop.com/', image: 'works/cverse.jpg', tags: ['iOS', 'Android'],
+      body: '日本のHIPHOPのためのアプリ。毎日のリリースやMV、全国のイベントがひとつにまとまっていて、曲のレビューやプレイリストを通して、ヘッズどうしがつながれます。',
+    },
+    {
+      object: 'gallery', title: 'Artie', year: '2024', kind: 'Web', url: 'https://tsukuba-cojt.github.io/results/2024autumn/Artie/', image: 'works/artie.jpg', tags: ['Nuxt.js', 'Prisma', 'Supabase', 'Google Cloud AutoML'],
+      body: 'ひとりで美術館を回る人のための、友達みたいな鑑賞のおとも。気になった絵をカメラで読み取ると、Artieちゃんがその絵のことを話してくれます。質問したり、感想を言い合ったりもできます。',
+    },
+    {
+      object: 'button', title: 'anpi', year: '2024', kind: 'App + Hardware', url: 'https://hacku.yahoo.co.jp/hacku2024_tokyo/', image: 'works/anpi.jpg', tags: ['Swift', 'Python', 'Node.js', 'AWS Lambda', 'Arduino'],
+      body: '災害のとき、家族の無事をまとめて確かめられるアプリ。開くだけで、自分の無事が伝わります。スマホを使わないおじいちゃんやおばあちゃんは、置いてあるボタンを押すだけ。Open Hack U 2024 TOKYO 優秀賞。',
+    },
   ],
 
   // 好きな映画 1 本 = 一階のシアタールームのポスター 1 枚（6 枚まで）。映写機に掛けると、スクリーンで公式の予告編が流れます。

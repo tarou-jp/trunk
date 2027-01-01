@@ -240,8 +240,8 @@ export function buildRooms(ctx) {
         }
         for (let k = 0; k < 400; k++) { g.fillStyle = `rgba(0,0,0,${r() * 0.08})`; g.fillRect(r() * w, r() * h, 2, 2); }
       }) });
-      B.put(rugM, softBox(0.56, 0.008, 0.24, 0.004, { sx: 2, sy: 1, sz: 2 }), -0.2, y + 0.004, 0.16 + fz);
-      for (const e of [-1, 1]) for (let k = 0; k < 15; k++) B.put(M.cream, flatG(0.018, 0.002, 0.004), -0.2 + e * 0.288, y + 0.002, 0.16 + fz - 0.112 + k * 0.016);
+      B.put(rugM, softBox(0.56, 0.008, 0.24, 0.004, { sx: 2, sy: 1, sz: 2 }), -0.145, y + 0.004, 0.16 + fz);
+      for (const e of [-1, 1]) for (let k = 0; k < 15; k++) B.put(M.cream, flatG(0.018, 0.002, 0.004), -0.145 + e * 0.288, y + 0.002, 0.16 + fz - 0.112 + k * 0.016);
     }
     // 本棚
     const bx = 0.1;

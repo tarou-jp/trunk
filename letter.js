@@ -111,7 +111,7 @@ export function buildLetter(ctx, page) {
   let k = 0;
   let co = 0;
   let want = false;
-  Object.assign(box.userData, { fit: [0.46, 0.36], nocard: true, poke: () => { if (k === 1) want = !want; } });
+  Object.assign(box.userData, { fit: [ctx.lite ? 0.43 : 0.62, 0.52], nocard: true, poke: () => { if (k === 1) want = !want; } });
   lm.userData = { proxy: () => box };
   blockers.push(lm);
 

@@ -26,8 +26,15 @@ export function buildMan(ctx) {
   // ── 体（形は suit.js）
   const man = new THREE.Group();
   man.scale.setScalar(S);
+  man.userData.roams = true;   // 閉じているときも外にいるので、「中の物」として隠さない
   body.add(man);
   const { head, helm, arms, legs, pads } = buildSuit(ctx, man, ctx.content.owner.initials.join(''));
+  // 影を落とすのは、体の大きな形だけ。金具や縫い目の影は、この大きさでは見えない
+  man.traverse((o) => {
+    if (!o.isMesh || !o.castShadow) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    if (o.geometry.boundingSphere.radius < 0.1) o.castShadow = false;
+  });
 
   // 二本の骨で、付け根 a から先 b へ届かせる。pole = ひじ・ひざの向き
   const d = v3(); const perp = v3(); const el = v3(); const end = v3(); const ax = v3(); const ay = v3(); const az = v3();

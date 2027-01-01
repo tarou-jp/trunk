@@ -3,7 +3,7 @@
 //   ・物の音：錠、ちょうつがい、本、紙、レコード、針
 //   ・レコードの曲：四枚それぞれ別の曲を、最初に掛けたときに組み立てる
 //     （content.js の audio にファイルが書いてあれば、そちらを同じ針と回転で鳴らす）
-// 最初に画面を押すまでは、ブラウザの決まりで音は出せない。
+// 最初に画面を押すまでは、ブラウザの決まりで音は出せない。仕組みは読み込み中に組み立てておき、押されたらすぐ鳴らす
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const noises = new WeakMap();
@@ -114,6 +114,13 @@ export const FX = {
     tone(ac, o, t, { f: 520, f2: 880, type: 'triangle', d: 0.11, g: 0.07 });
     hiss(ac, o, t, { f: 3200, d: 0.04, g: 0.025 });
   }],
+  press: ['in', (ac, o, t) => {   // ばねの入ったボタン：沈んで、戻る
+    hiss(ac, o, t, { f: 1700, q: 1.6, a: 0.001, d: 0.022, g: 0.32 });
+    tone(ac, o, t, { f: 210, f2: 130, a: 0.001, d: 0.05, g: 0.2 });
+    hiss(ac, o, t + 0.13, { f: 2600, q: 1.8, a: 0.001, d: 0.016, g: 0.16 });
+  }],
+  told: ['in', (ac, o, t) => [76, 81].forEach((n, k) => bell(ac, o, t + k * 0.09, n, 0.06, 0.7))],
+  safe: ['in', (ac, o, t) => [69, 73, 76].forEach((n, k) => bell(ac, o, t + k * 0.1, n, 0.07, 1.1))],
   whoosh: ['ui', (ac, o, t) => hiss(ac, o, t, { f: 240, f2: 1700, q: 0.8, a: 0.22, d: 0.4, g: 0.2 })],
   back: ['ui', (ac, o, t) => hiss(ac, o, t, { f: 1700, f2: 220, q: 0.8, a: 0.12, d: 0.5, g: 0.18 })],
   unlatch: ['ui', (ac, o, t) => latch(ac, o, t, 0.8)],
@@ -461,6 +468,7 @@ export function createAudio() {
   let nextChime = 0;
   let wave = null;
   let lv = 0;
+  let woke = -1e9;   // 最後に許しを求めた時刻
 
   function init() {
     ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -521,9 +529,23 @@ export function createAudio() {
     alp.frequency.value = 260;
     alp.Q.value = 0.5;
     const ag = ac.createGain();
-    ag.gain.value = 0.018 * push;
+    ag.gain.value = JET * push;
     jetG = ag.gain;
     air.connect(alp).connect(ag).connect(master);
+    // 小さなスピーカーでも聞こえる高さの、噴き出す音。わずかにゆらぐ
+    const jet = ac.createBiquadFilter();
+    jet.type = 'bandpass';
+    jet.frequency.value = 750;
+    jet.Q.value = 0.6;
+    const jg = ac.createGain();
+    jg.gain.value = 0.5;
+    const flick = ac.createOscillator();
+    flick.frequency.value = 0.31;
+    const fg = ac.createGain();
+    fg.gain.value = 0.1;
+    flick.connect(fg).connect(jg.gain);
+    flick.start();
+    air.connect(jet).connect(jg).connect(ag);
     air.start();
     chimes = ac.createGain();
     chimes.connect(master);
@@ -586,12 +608,13 @@ export function createAudio() {
 
     applyScene(0);
     setInterval(tick, 400);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) ac.suspend();
-      else ac.resume();
-    });
+    ac.addEventListener('statechange', tick);   // 動きだしたら、最初の鈴を待たせない
+    const mind = () => { if (document.hidden) ac.suspend(); else ac.resume(); };
+    document.addEventListener('visibilitychange', mind);
+    if (document.hidden) mind();
   }
 
+  const JET = 0.065;  // 推進器の音の大きさ
   let push = 1;       // 推進器の強さ 0〜1
   let jetG = null;
   let ducked = false;
@@ -640,15 +663,119 @@ export function createAudio() {
     if (music.wow) { try { music.wow.stop(at); } catch (err) { /* 同上 */ } music.wow = null; }
   }
 
+  // ロボットのビート：ゆれた 88 拍の太鼓と低音。少し先の分まで、そのつど並べる（曲は使わず、ここで作る）
+  const beat = { on: false, step: 0, next: 0, timer: 0, hits: [], words: [], out: null };
+  // ロボットの声：のこぎり波を、母音の響き三つに通す。ことばにはならない、機械の語り
+  const VOWEL = { a: [760, 1250, 2500], i: [310, 2150, 2950], u: [340, 950, 2300], e: [500, 1850, 2550], o: [480, 880, 2400] };
+  // [どの十六分で, 母音, 音の高さ, 長さ（十六分いくつ分）]。二小節でひと回り
+  const FLOW = [[0, 'e', 45, 1.5], [2, 'o', 45, 0.8], [3, 'a', 48, 0.9], [4, 'i', 45, 1.6], [6, 'a', 45, 0.8], [7, 'a', 43, 0.8], [8, 'o', 45, 1.5], [10, 'u', 45, 0.8], [11, 'e', 48, 0.8], [12, 'a', 50, 2.2],
+    [17, 'a', 45, 0.8], [18, 'i', 45, 0.8], [19, 'o', 45, 0.8], [20, 'a', 48, 1.6], [22, 'e', 45, 1.4], [24, 'o', 43, 0.8], [25, 'u', 45, 0.8], [26, 'a', 45, 1.6], [28, 'o', 41, 2.6]];
+  function syllable(o, t, v, n, d) {
+    const f = 440 * 2 ** ((n - 69) / 12);
+    const s = ac.createOscillator();
+    s.type = 'sawtooth';
+    s.frequency.setValueAtTime(f * 1.05, t);
+    s.frequency.exponentialRampToValueAtTime(f * 0.95, t + d);
+    const e = ac.createGain();
+    e.gain.setValueAtTime(0.0001, t);
+    e.gain.linearRampToValueAtTime(1, t + 0.014);
+    e.gain.setValueAtTime(0.85, t + d * 0.65);
+    e.gain.linearRampToValueAtTime(0.0001, t + d);
+    VOWEL[v].forEach((fq, k) => {
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = fq;
+      bp.Q.value = [6, 9, 10][k];
+      const g = ac.createGain();
+      g.gain.value = [0.6, 0.36, 0.16][k];
+      s.connect(bp).connect(g).connect(e);
+    });
+    e.connect(o);
+    hiss(ac, o, t, { f: 3600, q: 1, a: 0.001, d: 0.02, g: 0.07 });   // 子音の代わり
+    s.start(t);
+    s.stop(t + d + 0.03);
+    beat.words.push([t, t + d]);
+  }
+  const KICK = [1, 0, 0, 0, 0, 0, 0, 0.7, 0, 0, 1, 0, 0, 0, 0, 0];
+  const SNARE = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0.25];
+  const BASS = [33, 0, 0, 0, 0, 0, 0, 33, 0, 0, 36, 0, 0, 0, 31, 0];
+  function beatRun() {
+    if (!ac || !beat.on) return;
+    const now = ac.currentTime;
+    if (beat.next < now - 0.3) beat.next = now + 0.05;   // 裏に回っていたあとは、仕切り直す
+    const d16 = 60 / 88 / 4;
+    while (beat.next < now + 0.3) {
+      const k = beat.step % 16;
+      const t = beat.next + (k % 2 ? d16 * 0.24 : 0);
+      const o = beat.out;
+      if (KICK[k]) { tone(ac, o, t, { f: 125, f2: 42, a: 0.002, d: 0.2, g: 0.75 * KICK[k] }); beat.hits.push([t, KICK[k]]); }
+      if (SNARE[k]) {
+        hiss(ac, o, t, { f: 1900, q: 0.7, a: 0.001, d: 0.13, g: 0.5 * SNARE[k] });
+        tone(ac, o, t, { f: 210, f2: 150, type: 'triangle', a: 0.001, d: 0.09, g: 0.28 * SNARE[k] });
+        beat.hits.push([t, 0.75 * SNARE[k]]);
+      }
+      if (k % 2 === 0) { hiss(ac, o, t, { type: 'highpass', f: 7200, q: 0.7, a: 0.001, d: k === 14 ? 0.12 : 0.03, g: k % 4 ? 0.1 : 0.15 }); beat.hits.push([t, 0.28]); }
+      if (BASS[k]) tone(ac, o, t, { f: 440 * 2 ** ((BASS[k] + 12 - 69) / 12), type: 'triangle', a: 0.006, d: 0.3, g: 0.34 });
+      if (k === 0 && beat.step % 32 === 0) [57, 60, 64, 67].forEach((n) => tone(ac, o, t, { f: 440 * 2 ** ((n + 12 - 69) / 12), a: 0.01, d: 1.5, g: 0.045 }));
+      if (k === 0 && beat.step % 32 === 16) [53, 57, 60, 64].forEach((n) => tone(ac, o, t, { f: 440 * 2 ** ((n + 12 - 69) / 12), a: 0.01, d: 1.5, g: 0.045 }));
+      if (beat.step >= 32) for (const [at, v, n, len] of FLOW) if (at === beat.step % 32) syllable(o, t, v, n, len * d16 * 0.9);   // 二小節ビートだけ、そこから語りだす
+      beat.step++;
+      beat.next += d16;
+    }
+  }
+
   return {
+    beat: {
+      get on() { return beat.on; },
+      start() {
+        if (!ac || beat.on) return;
+        beat.on = true;
+        beat.step = 0;
+        beat.hits.length = 0;
+        beat.words.length = 0;
+        beat.next = ac.currentTime + 0.18;
+        beat.out = ac.createGain();
+        beat.out.gain.value = 0.8;
+        beat.out.connect(inside);
+        beatRun();
+        beat.timer = setInterval(beatRun, 90);
+      },
+      stop() {
+        if (!beat.on) return;
+        beat.on = false;
+        clearInterval(beat.timer);
+        const o = beat.out;
+        o.gain.setTargetAtTime(0, ac.currentTime, 0.03);
+        setTimeout(() => o.disconnect(), 400);
+      },
+      // いま何拍目か（十六分を 1 と数える。途中の半端も）
+      pos() { return ac ? Math.max(0, beat.step - (beat.next - ac.currentTime) / (60 / 88 / 4)) : 0; },
+      // 声が出ているか（0 か 1）。口の動きに使う
+      word() {
+        const now = ac.currentTime;
+        while (beat.words.length && beat.words[0][1] < now - 0.1) beat.words.shift();
+        return beat.words.some(([t, e]) => now >= t && now < e - 0.03) ? 1 : 0;
+      },
+      // いまの大きさ（0〜1）。サングラスの灯りに使う
+      level() {
+        if (!ac || !beat.on) return 0;
+        const now = ac.currentTime;
+        while (beat.hits.length > 40) beat.hits.shift();
+        let v = 0;
+        for (const [t, g] of beat.hits) { const d = now - t; if (d >= 0 && d < 0.6) v = Math.max(v, g * Math.exp(-d * 7)); }
+        return v;
+      },
+    },
     get muted() { return muted; },
     get ready() { return !!ac && ac.state === 'running'; },
     get debug() { return { state: ac && ac.state, time: ac && +ac.currentTime.toFixed(2), src: !!music.src, on: music.on, rate: ac && ac.sampleRate }; },
-    // 最初に押されたときに呼ぶ
+    // 読み込み中に呼ぶ。組み立てるだけで、許しが出るまでは鳴らない
+    prepare() { try { if (!ac) init(); } catch (err) { ac = null; } },
+    // 押されるたびに呼ぶ
     unlock() {
       try {
         if (!ac) init();
-        if (ac.state !== 'running') ac.resume();
+        if (ac.state !== 'running') { woke = performance.now(); ac.resume(); }
       } catch (err) {
         ac = null;
       }
@@ -662,14 +789,19 @@ export function createAudio() {
     duck(v) {
       if (v === ducked) return;
       ducked = v;
+      if (v) this.beat.stop();   // 本物の曲や予告編が始まったら、ロボットも止める
       if (ac) master.gain.setTargetAtTime(muted || ducked ? 0 : 0.9, ac.currentTime + (v ? 0.12 : 0), 0.12);
     },
     sfx(name, delay = 0) {
-      if (!ac || ac.state !== 'running' || !FX[name]) return;
+      if (!ac || !FX[name]) return;
       const [route, play] = FX[name];
-      play(ac, route === 'in' ? inside : ui, ac.currentTime + 0.01 + delay);
+      const go = () => play(ac, route === 'in' ? inside : ui, ac.currentTime + 0.01 + delay);
+      if (ac.state === 'running') { go(); return; }
+      // いま許しをもらったところなら、動きだすのを待って鳴らす（最初のひと押しの音を落とさない）
+      const at = performance.now();
+      if (at - woke < 400) ac.resume().then(() => { if (performance.now() - at < 500) go(); }, () => {});
     },
-    thrust(v) { push = v; if (jetG) jetG.setTargetAtTime(0.018 * v, ac.currentTime, 0.08); },
+    thrust(v) { push = v; if (jetG) jetG.setTargetAtTime(JET * v, ac.currentTime, 0.08); },
     // open: ふたの開き具合 0〜1、room: いま寄っている物の種類
     scene(open, room) {
       const o = Math.round(open * 20) / 20;
