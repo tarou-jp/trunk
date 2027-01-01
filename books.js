@@ -579,7 +579,7 @@ export function buildBooks(ctx) {
     }
     const read = { pos: v3(-0.4, F[2] + 0.35, zb + 0.36), scale: 2.3, dist: 0.4 };
     read.look = anchor(body, read.pos.x, read.pos.y, read.pos.z, 0, 0.05);
-    read.shelf = shelfHit(0, len + 0.02, 0.2, mid, y + 0.06, zb + 0.004, [len + 0.05, 0.2], anchor(body, mid, y + 0.045, z, 0, 0.05));
+    read.shelf = shelfHit(0, len + 0.02, 0.2, mid, y + 0.06, zb + 0.004, [len + 0.05, 0.48], anchor(body, mid, y, z, 0, 0.05));
     fav.forEach((bk, i) => {
       const h = 0.094;
       const d = 0.066;
@@ -594,7 +594,7 @@ export function buildBooks(ctx) {
     const front = zb + 0.136;
     const read = { pos: v3(0.07, F[1] + 0.34, zb + 0.44), scale: 2.3, dist: 0.4 };
     read.look = anchor(body, read.pos.x, read.pos.y, read.pos.z, 0, 0.05);
-    read.shelf = shelfHit(1, 0.34, 0.48, bx, F[1] + 0.245, front - 0.072, [0.42, 0.28], anchor(body, bx, F[1] + 0.365, front, 0, 0.05));
+    read.shelf = shelfHit(1, 0.34, 0.48, bx, F[1] + 0.245, front - 0.072, [0.42, 0.46], anchor(body, bx, F[1] + 0.33, front, 0, 0.05));
     let x = bx - 0.146;
     tech.forEach((bk, i) => {
       const w = 0.028 + ((i * 2) % 3) * 0.002;
