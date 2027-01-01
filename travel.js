@@ -404,7 +404,7 @@ export function buildTravel(ctx, page, P) {
   map.position.set(CX, CY, 0.0072);
   page.add(map);
   hit(map, 'map', 0, anchor(page, CX, CY, 0.02), 0.9);
-  map.userData.fit = [1.2, 0.82];
+  map.userData.fit = [1.2, 1.2];
   map.userData.nocard = true;
   for (const sy of [-1, 1]) {
     P.put(M.walnut, plate(1.13, 0.024, 0.014, 0.007, 0.004), CX, CY + sy * 0.366, 0.012);

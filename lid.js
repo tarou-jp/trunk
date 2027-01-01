@@ -192,7 +192,7 @@ export function buildLid(ctx) {
     const zone = add(page, flatG(1.32, 0.24, 0.05), M.dark, 0.75, 0.74, 0.064);
     zone.visible = false;
     hit(zone, 'tools', 0, anchor(page, 0.75, 0.735, 0.07), 1);
-    zone.userData.fit = [1.3, 0.36];
+    zone.userData.fit = [1.3, 1.05];
     zone.userData.nocard = true;
   }
   // ポケットの封筒
